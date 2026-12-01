@@ -1,0 +1,1 @@
+import e from"./index-a30cbe37.js";import{d as o,o as n,h as t,n as a}from"./index-5b70d59f.js";const _=o({__name:"index",setup(r){return(s,m)=>(n(),t("div",null,[a(e,{pushType:"email",columns:[]})]))}});export{_};

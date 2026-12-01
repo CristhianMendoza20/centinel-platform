@@ -1,0 +1,595 @@
+<!-- eslint-disable vue/no-side-effects-in-computed-properties -->
+<script lang="ts" setup>
+import type { CSSProperties } from 'vue'
+import { computed, onMounted, ref, unref, watch } from 'vue'
+import type { RouteLocationNormalized } from 'vue-router'
+import { Tooltip } from 'ant-design-vue'
+import { onClickOutside } from '@vueuse/core'
+import { useDragLine } from './useLayoutSider'
+import type { Menu } from '@/router/types'
+import { ScrollContainer } from '@/components/Container'
+import { SimpleMenu } from '@/components/SimpleMenu'
+import { Icon } from '@/components/Icon'
+import { AppLogo } from '@/components/Application'
+import { useMenuSetting } from '@/hooks/setting/useMenuSetting'
+import { usePermissionStore } from '@/store/modules/permission'
+import { useGlobSetting } from '@/hooks/setting'
+import { useDesign } from '@/hooks/web/useDesign'
+import { useI18n } from '@/hooks/web/useI18n'
+import { useGo } from '@/hooks/web/usePage'
+import { SIDE_BAR_MINI_WIDTH } from '@/enums/appEnum'
+import { getChildrenMenus, getCurrentParentPath, getShallowMenus } from '@/router/menus'
+import { listenerRouteChange } from '@/logics/mitt/routeChange'
+import { createAsyncComponent } from '@/utils/factory/createAsyncComponent'
+
+const SimpleMenuTag = createAsyncComponent(() => import('@/components/SimpleMenu/src/SimpleMenuTag.vue'))
+
+const wrap = ref(null)
+const menuModules = ref<Menu[]>([])
+const activePath = ref('')
+const childrenMenus = ref<Menu[]>([])
+const openMenu = ref(false)
+const dragBarRef = ref<ElRef>(null)
+const sideRef = ref<ElRef>(null)
+const currentRoute = ref<Nullable<RouteLocationNormalized>>(null)
+
+const { prefixCls } = useDesign('layout-mix-sider')
+const go = useGo()
+const { t } = useI18n()
+const {
+  getMenuWidth,
+  getCanDrag,
+  getCloseMixSidebarOnChange,
+  getMenuTheme,
+  getMixSideTrigger,
+  getRealWidth,
+  getMixSideFixed,
+  mixSideHasChildren,
+  setMenuSetting,
+  getIsMixSidebar,
+  getMixSidebarDensity,
+} = useMenuSetting()
+
+const { title } = useGlobSetting()
+const permissionStore = usePermissionStore()
+
+useDragLine(sideRef, dragBarRef, true)
+
+const getMixSideWidth = computed(() => {
+  return SIDE_BAR_MINI_WIDTH
+})
+
+const getMenuStyle = computed((): CSSProperties => {
+  return {
+    width: unref(openMenu) ? `${unref(getMenuWidth)}px` : 0,
+    left: `${unref(getMixSideWidth)}px`,
+  }
+})
+
+const getIsFixed = computed(() => {
+  mixSideHasChildren.value = unref(childrenMenus).length > 0
+  const isFixed = unref(getMixSideFixed) && unref(mixSideHasChildren)
+  if (isFixed)
+    openMenu.value = true
+
+  return isFixed
+})
+
+const getDomStyle = computed((): CSSProperties => {
+  const fixedWidth = unref(getIsFixed) ? unref(getRealWidth) : 0
+  const width = `${unref(getMixSideWidth) + fixedWidth}px`
+  return getWrapCommonStyle(width)
+})
+
+const getWrapStyle = computed((): CSSProperties => {
+  const width = `${unref(getMixSideWidth)}px`
+  return getWrapCommonStyle(width)
+})
+
+const getMenuEvents = computed(() => {
+  return !unref(getMixSideFixed)
+    ? {
+        onMouseleave: () => {
+          setActive(true)
+          closeMenu()
+        },
+      }
+    : {}
+})
+
+const getShowDragBar = computed(() => unref(getCanDrag))
+
+const getDensityClass = computed(() => {
+  return `${prefixCls}--density-${unref(getMixSidebarDensity)}`
+})
+
+const getModuleIconSize = computed(() => {
+  const density = unref(getMixSidebarDensity)
+  if (density === 'compact')
+    return 17
+  if (density === 'comfortable')
+    return 20
+  return 19
+})
+
+onMounted(async () => {
+  menuModules.value = await getShallowMenus()
+})
+
+// Menu changes
+watch(
+  [() => permissionStore.getLastBuildMenuTime, () => permissionStore.getBackMenuList],
+  async () => {
+    menuModules.value = await getShallowMenus()
+  },
+  {
+    immediate: true,
+  },
+)
+
+listenerRouteChange((route) => {
+  currentRoute.value = route
+  setActive(true)
+  if (unref(getCloseMixSidebarOnChange))
+    closeMenu()
+})
+
+function getWrapCommonStyle(width: string): CSSProperties {
+  return {
+    width,
+    maxWidth: width,
+    minWidth: width,
+    flex: `0 0 ${width}`,
+  }
+}
+
+// Process module menu click
+async function handleModuleClick(path: string, hover = false) {
+  const children = await getChildrenMenus(path)
+  if (unref(activePath) === path) {
+    if (!hover) {
+      if (!unref(openMenu))
+        openMenu.value = true
+      else
+        closeMenu()
+    }
+    else {
+      if (!unref(openMenu))
+        openMenu.value = true
+    }
+    if (!unref(openMenu))
+      setActive()
+  }
+  else {
+    openMenu.value = true
+    activePath.value = path
+  }
+
+  if (!children || children.length === 0) {
+    if (!hover)
+      go(path)
+    childrenMenus.value = []
+    closeMenu()
+    return
+  }
+  childrenMenus.value = children
+}
+
+// Set the currently active menu and submenu
+async function setActive(setChildren = false) {
+  const path = currentRoute.value?.path
+  if (!path)
+    return
+  activePath.value = await getCurrentParentPath(path)
+  // hanldeModuleClick(parentPath);
+  if (unref(getIsMixSidebar)) {
+    const activeMenu = unref(menuModules).find(item => item.path === unref(activePath))
+    const p = activeMenu?.path
+    if (p) {
+      const children = await getChildrenMenus(p)
+      if (setChildren) {
+        childrenMenus.value = children
+
+        if (unref(getMixSideFixed))
+          openMenu.value = children.length > 0
+      }
+      if (children.length === 0)
+        childrenMenus.value = []
+    }
+  }
+}
+
+function handleMenuClick(path: string) {
+  go(path)
+}
+
+function handleClickOutside() {
+  setActive(true)
+  closeMenu()
+}
+
+function getItemEvents(item: Menu) {
+  if (unref(getMixSideTrigger) === 'hover') {
+    return {
+      onMouseenter: () => handleModuleClick(item.path, true),
+      onClick: async () => {
+        const children = await getChildrenMenus(item.path)
+        if (item.path && (!children || children.length === 0))
+          go(item.path)
+      },
+    }
+  }
+  return {
+    onClick: () => handleModuleClick(item.path),
+  }
+}
+
+function handleFixedMenu() {
+  setMenuSetting({
+    mixSideFixed: !unref(getIsFixed),
+  })
+}
+
+// Close menu
+function closeMenu() {
+  if (!unref(getIsFixed))
+    openMenu.value = false
+}
+
+onClickOutside(wrap, () => {
+  handleClickOutside()
+})
+</script>
+
+<template>
+  <div :class="`${prefixCls}-dom`" :style="getDomStyle" />
+  <div
+    ref="wrap" :style="getWrapStyle" :class="[
+      prefixCls,
+      getDensityClass,
+      getMenuTheme,
+      {
+        open: openMenu,
+        mini: true,
+      },
+    ]" v-bind="getMenuEvents"
+  >
+    <AppLogo :show-title="false" :class="`${prefixCls}-logo`" />
+
+    <ScrollContainer>
+      <ul :class="`${prefixCls}-module`">
+        <li
+          v-for="item in menuModules" v-bind="getItemEvents(item)" :key="item.path" :class="[
+            `${prefixCls}-module__item `,
+            {
+              [`${prefixCls}-module__item--active`]: item.path === activePath,
+            },
+          ]"
+        >
+          <SimpleMenuTag :item="item" collapse-parent dot />
+          <Tooltip placement="right" :title="t(item.name)">
+            <img
+              v-if="item.img"
+              :src="item.img"
+              :class="[`${prefixCls}-module__icon`, 'w-16px h-16px']"
+            >
+            <Icon
+              v-else
+              :class="`${prefixCls}-module__icon`" :size="getModuleIconSize"
+              :icon="item.icon || (item.meta && item.meta.icon)"
+            />
+          </Tooltip>
+          <p :class="`${prefixCls}-module__name`">
+            {{ t(item.name) }}
+          </p>
+        </li>
+      </ul>
+    </ScrollContainer>
+
+    <div ref="sideRef" :class="`${prefixCls}-menu-list`" :style="getMenuStyle">
+      <div
+        v-show="openMenu" :class="[
+          `${prefixCls}-menu-list__title`,
+          {
+            show: openMenu,
+          },
+        ]"
+      >
+        <span class="text"> {{ title }}</span>
+        <Icon
+          :size="16" :icon="getMixSideFixed ? 'ri:pushpin-2-fill' : 'ri:pushpin-2-line'" class="pushpin"
+          @click="handleFixedMenu"
+        />
+      </div>
+      <ScrollContainer :class="`${prefixCls}-menu-list__content`">
+        <SimpleMenu :items="childrenMenus" :theme="getMenuTheme" mix-sider @menu-click="handleMenuClick" />
+      </ScrollContainer>
+      <div v-show="getShowDragBar && openMenu" ref="dragBarRef" :class="`${prefixCls}-drag-bar`" />
+    </div>
+  </div>
+</template>
+
+<style lang="less">
+@prefix-cls: ~'@{namespace}-layout-mix-sider';
+@width: 56px;
+
+.@{prefix-cls} {
+  --mix-module-item-padding-min: 6px;
+  --mix-module-item-padding-vh: 0.9vh;
+  --mix-module-item-padding-max: 10px;
+  --mix-module-icon-gap-min: 3px;
+  --mix-module-icon-gap-vh: 0.5vh;
+  --mix-module-icon-gap-max: 5px;
+  --mix-module-icon-font-min: 18px;
+  --mix-module-icon-font-vh: 1.7vh;
+  --mix-module-icon-font-max: 21px;
+  --mix-module-name-font-size: 12px;
+  position: fixed;
+  &--density-compact {
+    --mix-module-item-padding-min: 5px;
+    --mix-module-item-padding-vh: 0.7vh;
+    --mix-module-item-padding-max: 8px;
+    --mix-module-icon-gap-min: 2px;
+    --mix-module-icon-gap-vh: 0.4vh;
+    --mix-module-icon-gap-max: 4px;
+    --mix-module-icon-font-min: 16px;
+    --mix-module-icon-font-vh: 1.5vh;
+    --mix-module-icon-font-max: 18px;
+    --mix-module-name-font-size: 11px;
+  }
+
+  &--density-comfortable {
+    --mix-module-item-padding-min: 7px;
+    --mix-module-item-padding-vh: 1vh;
+    --mix-module-item-padding-max: 11px;
+    --mix-module-icon-gap-min: 3px;
+    --mix-module-icon-gap-vh: 0.55vh;
+    --mix-module-icon-gap-max: 6px;
+    --mix-module-icon-font-min: 19px;
+    --mix-module-icon-font-vh: 1.8vh;
+    --mix-module-icon-font-max: 22px;
+    --mix-module-name-font-size: 12px;
+  }
+
+  top: 0;
+  left: 0;
+  z-index: @layout-mix-sider-fixed-z-index;
+  height: 100%;
+  overflow: hidden;
+  background-color: @sider-dark-bg-color;
+  transition: all 0.2s ease 0s;
+
+  &-dom {
+    height: 100%;
+    overflow: hidden;
+    transition: all 0.2s ease 0s;
+  }
+
+  &-logo {
+    display: flex;
+    justify-content: center;
+    height: @header-height;
+    padding-left: 0 !important;
+
+    img {
+      width: @logo-width;
+      height: @logo-width;
+    }
+  }
+
+  &.light {
+    .@{prefix-cls}-logo {
+      border-bottom: 1px solid rgb(238 238 238);
+    }
+
+    &.open {
+      >.scrollbar {
+        border-right: 1px solid rgb(238 238 238);
+      }
+    }
+
+    .@{prefix-cls}-module {
+      &__item {
+        font-weight: normal;
+        color: rgb(@primary-color / 65%);
+
+        &--active {
+          background-color: unset;
+        }
+      }
+    }
+
+    .@{prefix-cls}-menu-list {
+      &__content {
+        box-shadow: 0 0 4px 0 rgb(0 0 0 / 10%);
+      }
+
+      &__title {
+        .pushpin {
+          color: rgb(0 0 0 / 35%);
+
+          &:hover {
+            color: rgb(0 0 0 / 85%);
+          }
+        }
+      }
+    }
+  }
+
+  &.dark {
+    &.open {
+      .@{prefix-cls}-logo {
+        border-bottom: 1px solid var(--sider-dark-lighten-bg-color);
+      }
+
+      >.scrollbar {
+        border-right: 1px solid var(--sider-dark-lighten-bg-color);
+      }
+    }
+
+    .@{prefix-cls}-menu-list {
+      background-color: var(--sider-dark-bg-color);
+
+      &__title {
+        color: @white;
+        border-bottom: none;
+        border-bottom: 1px solid var(--sider-dark-lighten-bg-color);
+      }
+    }
+  }
+
+  >.scrollbar {
+    height: calc(100% - @header-height);
+  }
+
+  &.mini &-module {
+    &__name {
+      display: none;
+    }
+
+    &__icon {
+      margin-bottom: 0;
+    }
+  }
+
+  &-module {
+    position: relative;
+    padding-top: 1px;
+
+    &__item {
+      position: relative;
+      padding: clamp(var(--mix-module-item-padding-min), var(--mix-module-item-padding-vh), var(--mix-module-item-padding-max)) 0;
+      color: rgb(@primary-color / 65%);
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.3s ease;
+
+      &:hover {
+        color: @primary-color;
+      }
+
+      // &:hover,
+      &--active {
+        font-weight: 700;
+        color: @primary-color;
+        background-color: @sider-dark-darken-bg-color;
+
+        &::before {
+          background-color: #266CFBFF;
+          position: absolute;
+          top: 0;
+          left: 0;
+          width: 3px;
+          height: 100%;
+          content: '';
+        }
+      }
+    }
+
+    &__icon {
+      margin-bottom: clamp(var(--mix-module-icon-gap-min), var(--mix-module-icon-gap-vh), var(--mix-module-icon-gap-max));
+      font-size: clamp(var(--mix-module-icon-font-min), var(--mix-module-icon-font-vh), var(--mix-module-icon-font-max));
+      transition: all 0.2s;
+    }
+
+    &__name {
+      margin-bottom: 0;
+      font-size: var(--mix-module-name-font-size);
+      transition: all 0.2s;
+    }
+  }
+
+  &-trigger {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    height: 36px;
+    font-size: 14px;
+    line-height: 36px;
+    color: rgb(255 255 255 / 65%);
+    text-align: center;
+    cursor: pointer;
+    background-color: @trigger-dark-bg-color;
+  }
+
+  &.light &-trigger {
+    color: rgb(0 0 0 / 65%);
+    background-color: #fff;
+    border-top: 1px solid #eee;
+  }
+
+  &-menu-list {
+    position: fixed;
+    top: 0;
+    width: 240px;
+    height: calc(100%);
+    background-color: #fff;
+    transition: all 0.2s;
+
+    &__title {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: @header-height;
+      // margin-left: -6px;
+      font-size: 18px;
+      border-bottom: 1px solid rgb(238 238 238);
+      opacity: 0;
+      transition: unset;
+
+      &.show {
+        min-width: 130px;
+        opacity: 1;
+        transition: all 0.5s ease;
+      }
+
+      .pushpin {
+        margin-right: 6px;
+        color: rgb(255 255 255 / 65%);
+        cursor: pointer;
+
+        &:hover {
+          color: #fff;
+        }
+      }
+    }
+
+    &__content {
+      height: calc(100% - @header-height) !important;
+
+      .scrollbar__wrap {
+        height: 100%;
+        overflow-x: hidden;
+      }
+
+      .scrollbar__bar.is-horizontal {
+        display: none;
+      }
+
+      .ant-menu {
+        height: 100%;
+      }
+
+      .ant-menu-inline,
+      .ant-menu-vertical,
+      .ant-menu-vertical-left {
+        border-right: 1px solid transparent;
+      }
+    }
+  }
+
+  &-drag-bar {
+    position: absolute;
+    top: 50px;
+    right: -1px;
+    width: 1px;
+    height: calc(100% - 50px);
+    cursor: ew-resize;
+    background-color: #f8f8f9;
+    border-top: none;
+    border-bottom: none;
+    box-shadow: 0 0 4px 0 rgb(28 36 56 / 15%);
+  }
+}
+</style>

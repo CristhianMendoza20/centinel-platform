@@ -1,0 +1,1931 @@
+#!/bin/bash
+
+# ============================================
+# EasyAIoT 统一安装脚本 (麒麟系统版本)
+# ============================================
+# 使用方法：
+#   ./install_linux_kylin.sh              # 无参数：打开两层交互引导（部署 / 分析）
+#   ./install_linux_kylin.sh [命令]       # 直接执行命令（适合脚本/automation）
+#
+# 可用命令：
+#   install    - 安装并启动所有服务（首次运行，交互选择部署形态）
+#   start      - 启动所有服务
+#   stop       - 停止所有服务
+#   restart    - 重启所有服务
+#   status     - 查看所有服务状态
+#   logs       - 查看服务日志
+#   build      - 重新构建所有镜像
+#   clean      - 清理所有容器和镜像
+#   clean-build-runtime [模块] - 清理 build-runtime 构建产物（先停业务服务，再删运行时镜像/构建缓存；保留跨架构基础镜像；不停中间件；指定模块时仅清理该模块镜像与其构建缓存）
+#   update     - 更新镜像并重启所有服务（交互可选拉取/本地重建）
+#   verify     - 验证所有服务是否启动成功
+#   check      - 检查 Docker 和 Docker Compose 安装状态
+#   profile    - 显示当前部署形态与服务范围
+#   menu       - 打开两层交互引导（同无参数）
+#   diagnose       - 问题分析定位（进入【分析】子菜单）
+#   analyze-logs   - 多模块日志合并分析（各模块约 500 行，带分割线）
+#   analyze-disk   - 项目关键目录磁盘占用分析
+#
+# 部署形态（install 交互选型）：
+#   0) edge / 1) mini / 2) standard / 3) full（默认）
+#   选定 edge 后再选: 1) standalone | 2) integrated
+# ============================================
+
+set -e
+
+# 颜色定义
+RED='\033[0;31m'
+GREEN='\033[0;32m'
+YELLOW='\033[1;33m'
+BLUE='\033[0;34m'
+NC='\033[0m' # No Color
+
+# 脚本所在目录（必须在 cd 之前计算：相对路径调用时，cd 后 dirname 会解析错位，
+# 曾导致日志目录落到项目根 /logs 而非 .scripts/docker/logs）
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+EASYAIOT_INSTALL_LABEL="${EASYAIOT_INSTALL_LABEL:-EasyAIoT 统一安装脚本 (麒麟 ARM)}"
+
+# 项目根目录（从.scripts/docker回到项目根目录）
+PROJECT_ROOT="$(cd "${SCRIPT_DIR}/../.." && pwd)"
+cd "$PROJECT_ROOT"
+
+# shellcheck source=deploy_profile.sh
+source "${SCRIPT_DIR}/deploy_profile.sh"
+
+# shellcheck source=runtime_image_common.sh
+source "${SCRIPT_DIR}/runtime_image_common.sh"
+
+# shellcheck source=diagnose_tools.sh
+source "${SCRIPT_DIR}/diagnose_tools.sh"
+
+# shellcheck source=node/ensure_platform_agent_invoke.sh
+source "${PROJECT_ROOT}/.scripts/node/ensure_platform_agent_invoke.sh"
+
+_ensure_platform_agent_info() { print_info "$1"; }
+_ensure_platform_agent_ok() { print_success "$1"; }
+_ensure_platform_agent_warn() { print_warning "$1"; }
+
+ensure_platform_agent_after_stack() {
+    ENSURE_PLATFORM_AGENT_INFO=_ensure_platform_agent_info \
+    ENSURE_PLATFORM_AGENT_OK=_ensure_platform_agent_ok \
+    ENSURE_PLATFORM_AGENT_WARN=_ensure_platform_agent_warn \
+    ensure_platform_agent_if_needed || true
+}
+
+# 日志文件配置
+LOG_DIR="${SCRIPT_DIR}/logs"
+mkdir -p "$LOG_DIR"
+LOG_FILE="${LOG_DIR}/install_linux_kylin_$(date +%Y%m%d_%H%M%S).log"
+
+# 初始化日志文件
+echo "=========================================" >> "$LOG_FILE"
+echo "EasyAIoT 统一安装脚本日志 (麒麟系统)" >> "$LOG_FILE"
+echo "开始时间: $(date '+%Y-%m-%d %H:%M:%S')" >> "$LOG_FILE"
+echo "命令: $*" >> "$LOG_FILE"
+echo "=========================================" >> "$LOG_FILE"
+echo "" >> "$LOG_FILE"
+
+# 模块列表（按依赖顺序：HARNESS 先于 IDEA；任一模块失败则跳过并继续后续模块）
+MODULES=(
+    "HARNESS"          # DeepSeek Harness AI Agent（IDEA 分屏依赖，须优先就绪）
+    "IDEA"             # 社区贡献在线 IDE
+    "TERMINAL"         # 多协议终端（SSH/RDP/VNC/K8s，WEB 助手第三入口）
+    ".scripts/docker"  # 基础服务（Nacos、PostgreSQL、Redis等）
+    "DEVICE"           # Device服务（网关和微服务）
+    "AI"               # AI服务
+    "RTC"              # RTC / go2rtc 消费级摄像头桥接（全形态）
+    "POST"             # POST 服务（Infer 流水线；仅 standard/full）
+    "VIDEO"            # Video服务
+    "WEB"              # Web前端服务
+    "APP"              # App移动端H5（仅 full 全量形态）
+    "VISUALIZE"        # 可视化编辑器（仅 full 全量形态）
+    "TWIN"             # 数字孪生引擎（仅 full / 含可视化形态）
+    "TRANSFORM"        # 系统对接（仅 full 全量形态）
+    "PANEL"            # 运维控制台：源码/Docker 可装；安装包本身即为 PANEL，部署默认跳过
+)
+
+# 编排前置模块（仅控制启动顺序；失败不再中止后续模块）
+is_bootstrap_module() {
+    case "$1" in
+        HARNESS|IDEA|TERMINAL) return 0 ;;
+        *) return 1 ;;
+    esac
+}
+
+# 模块名称映射
+declare -A MODULE_NAMES
+MODULE_NAMES["HARNESS"]="HARNESS AI助手"
+MODULE_NAMES["TERMINAL"]="TERMINAL多协议终端"
+MODULE_NAMES["IDEA"]="IDEA在线IDE"
+MODULE_NAMES[".scripts/docker"]="基础服务"
+MODULE_NAMES["DEVICE"]="Device服务"
+MODULE_NAMES["AI"]="AI服务"
+MODULE_NAMES["RTC"]="RTC服务"
+MODULE_NAMES["POST"]="POST服务"
+MODULE_NAMES["VIDEO"]="Video服务"
+MODULE_NAMES["WEB"]="Web前端服务"
+MODULE_NAMES["APP"]="App移动端H5"
+MODULE_NAMES["VISUALIZE"]="可视化编辑器"
+MODULE_NAMES["TWIN"]="数字孪生引擎"
+MODULE_NAMES["TRANSFORM"]="数据转发"
+MODULE_NAMES["PANEL"]="运维控制台"
+
+# 模块端口映射
+declare -A MODULE_PORTS
+MODULE_PORTS["HARNESS"]="3080"
+MODULE_PORTS["TERMINAL"]="9245"
+MODULE_PORTS["IDEA"]="9300"
+MODULE_PORTS[".scripts/docker"]="8848"  # Nacos端口
+MODULE_PORTS["DEVICE"]="48080"           # Gateway端口
+MODULE_PORTS["AI"]="5000"
+MODULE_PORTS["RTC"]="6100"
+MODULE_PORTS["POST"]="8089"
+MODULE_PORTS["VIDEO"]="6000"
+MODULE_PORTS["WEB"]="8888"
+MODULE_PORTS["APP"]="9010"
+MODULE_PORTS["VISUALIZE"]="8002"
+MODULE_PORTS["TWIN"]="8003"
+MODULE_PORTS["TRANSFORM"]="48096"
+MODULE_PORTS["PANEL"]="9200"
+
+# 模块健康检查端点
+declare -A MODULE_HEALTH_ENDPOINTS
+MODULE_HEALTH_ENDPOINTS["HARNESS"]="/"
+MODULE_HEALTH_ENDPOINTS["TERMINAL"]="/"
+MODULE_HEALTH_ENDPOINTS["IDEA"]="/health"
+MODULE_HEALTH_ENDPOINTS[".scripts/docker"]="/nacos/actuator/health"
+MODULE_HEALTH_ENDPOINTS["DEVICE"]="/actuator/health"  # Gateway健康检查
+MODULE_HEALTH_ENDPOINTS["AI"]="/actuator/health"
+MODULE_HEALTH_ENDPOINTS["RTC"]="/actuator/health"
+MODULE_HEALTH_ENDPOINTS["POST"]="/readyz"
+MODULE_HEALTH_ENDPOINTS["VIDEO"]="/actuator/health"
+MODULE_HEALTH_ENDPOINTS["WEB"]="/health"
+MODULE_HEALTH_ENDPOINTS["APP"]="/health"
+MODULE_HEALTH_ENDPOINTS["VISUALIZE"]="/health"
+MODULE_HEALTH_ENDPOINTS["TWIN"]="/health"
+MODULE_HEALTH_ENDPOINTS["TRANSFORM"]="/actuator/health"
+MODULE_HEALTH_ENDPOINTS["PANEL"]="/health"
+
+# 日志输出函数（去掉颜色代码后写入日志文件）
+log_to_file() {
+    local message="$1"
+    local timestamp=$(date '+%Y-%m-%d %H:%M:%S')
+    # 去掉 ANSI 颜色代码
+    local clean_message=$(echo "$message" | sed -r "s/\x1B\[([0-9]{1,2}(;[0-9]{1,2})?)?[mGK]//g")
+    echo "[$timestamp] $clean_message" >> "$LOG_FILE"
+}
+
+# 打印带颜色的消息（同时输出到日志文件）
+print_info() {
+    local message="${BLUE}[INFO]${NC} $1"
+    echo -e "$message"
+    log_to_file "[INFO] $1"
+}
+
+print_success() {
+    local message="${GREEN}[SUCCESS]${NC} $1"
+    echo -e "$message"
+    log_to_file "[SUCCESS] $1"
+}
+
+print_warning() {
+    local message="${YELLOW}[WARNING]${NC} $1"
+    echo -e "$message"
+    log_to_file "[WARNING] $1"
+}
+
+print_error() {
+    local message="${RED}[ERROR]${NC} $1"
+    echo -e "$message"
+    log_to_file "[ERROR] $1"
+}
+
+print_section() {
+    local section="$1"
+    echo ""
+    echo -e "${YELLOW}========================================${NC}"
+    echo -e "${YELLOW}  $section${NC}"
+    echo -e "${YELLOW}========================================${NC}"
+    echo ""
+    log_to_file ""
+    log_to_file "========================================="
+    log_to_file "  $section"
+    log_to_file "========================================="
+    log_to_file ""
+}
+
+
+# 部署完成后初始化 FLOW 工作流并重放 demo 数据（幂等可重跑），与 install_linux.sh 的 after_stack 钩子一致。
+# 关闭：EASYAIOT_ENABLE_FLOW_DEMO=0
+ensure_flow_demo_after_stack() {
+    local flow_script="${PROJECT_ROOT}/.scripts/flow/flow_demo_replay.sh"
+    if [ "${EASYAIOT_ENABLE_FLOW_DEMO:-1}" = "0" ]; then
+        print_info "跳过 FLOW 工作流初始化与 demo 重放（EASYAIOT_ENABLE_FLOW_DEMO=0）"
+        return 0
+    fi
+    if [ ! -f "$flow_script" ]; then
+        print_warning "未找到 ${flow_script}，跳过 FLOW 初始化"
+        return 0
+    fi
+    if [ ! -x "$flow_script" ]; then
+        chmod +x "$flow_script" 2>/dev/null || true
+    fi
+    print_section "初始化 FLOW 工作流（菜单/通知模板/会签模型/路由规则 + demo 告警实例）"
+    if bash "$flow_script"; then
+        print_success "FLOW 初始化完成（APP 流程审批页 / PC 工作流菜单可查看 demo 数据）"
+    else
+        print_warning "FLOW 初始化未完全成功，可稍后手动: bash ${flow_script}"
+    fi
+}
+
+# 检测服务器架构并验证是否为 ARM（麒麟系统）
+detect_architecture() {
+    print_info "检测服务器架构（麒麟系统）..."
+    ARCH=$(uname -m)
+
+    if [ -f /etc/kylin-release ] || [ -f /etc/neokylin-release ] || grep -qi "kylin" /etc/os-release 2>/dev/null; then
+        print_success "检测到麒麟系统"
+    else
+        print_warning "未检测到麒麟系统标识，但继续执行（可能在其他国产系统上运行）"
+    fi
+
+    case "$ARCH" in
+        aarch64|arm64)
+            ARCH="aarch64"
+            print_success "检测到 ARM 架构: $ARCH (aarch64/arm64)"
+            ;;
+        armv7l|armv6l)
+            ARCH="armv7l"
+            print_warning "检测到 ARM 架构: $ARCH (armv7l/armv6l)"
+            print_warning "注意：armv7l/armv6l 架构可能不完全支持，建议使用 aarch64/arm64"
+            ;;
+        x86_64|amd64)
+            print_error "检测到 x86_64 架构"
+            print_error "本脚本专用于 ARM 架构（麒麟系统）部署"
+            print_info "如需在 x86_64 架构上部署，请使用 install_linux.sh"
+            exit 1
+            ;;
+        *)
+            print_error "未识别的架构: $ARCH"
+            print_error "本脚本仅支持 ARM 架构（aarch64/arm64/armv7l/armv6l）"
+            exit 1
+            ;;
+    esac
+}
+
+# 是否运行在容器内（PANEL Docker 版等：无 systemd/sysctl，且网卡 IP 为桥接地址）
+_running_in_container() {
+    [ -f /.dockerenv ] && return 0
+    if [ -r /proc/1/cgroup ] && grep -Eq '(docker|containerd|kubepods|/libpod)' /proc/1/cgroup 2>/dev/null; then
+        return 0
+    fi
+    return 1
+}
+
+# Docker 默认桥接网段（容器内自动探测到的 172.17–31.x 通常不是宿主机 LAN IP）
+_is_likely_docker_bridge_ip() {
+    case "${1:-}" in
+        172.1[7-9].*|172.2[0-9].*|172.3[0-1].*) return 0 ;;
+        *) return 1 ;;
+    esac
+}
+
+# 经 docker.sock + --network=host 探测真实宿主机出口 IP（PANEL 容器场景）
+_detect_host_ip_via_docker_host_net() {
+    check_command docker || return 1
+    docker info >/dev/null 2>&1 || return 1
+
+    local probe_img=""
+    for probe_img in alpine:latest docker.m.daocloud.io/library/alpine:latest busybox:latest; do
+        if docker image inspect "$probe_img" >/dev/null 2>&1; then
+            break
+        fi
+        probe_img=""
+    done
+    [ -n "$probe_img" ] || return 1
+
+    docker run --rm --network=host --entrypoint sh "$probe_img" -c \
+        "ip -4 route get 1.1.1.1 2>/dev/null | sed -n 's/.*src \([0-9.]*\).*/\1/p'" \
+        2>/dev/null
+}
+
+# 检测宿主机 IPv4 地址，并导出给子模块安装脚本和 docker compose 使用
+detect_host_ip() {
+    # 已显式导出 HOST_IP 时直接采用（错误提示承诺的逃生通道；也天然避免重复探测）
+    if [ -n "${HOST_IP:-}" ]; then
+        print_info "使用已设置的宿主机 IP: $HOST_IP"
+        return 0
+    fi
+
+    local host_ip=""
+
+    # PANEL 等容器内：本机网卡是 Docker 桥接地址，需经 --network=host 探测宿主机
+    if _running_in_container; then
+        host_ip=$(_detect_host_ip_via_docker_host_net | head -n 1 | tr -d '[:space:]')
+        if [ -n "$host_ip" ] && ! _is_likely_docker_bridge_ip "$host_ip"; then
+            export HOST_IP="$host_ip"
+            print_info "检测到宿主机 IP（容器经 docker host 网络）: $HOST_IP"
+            return 0
+        fi
+        host_ip=""
+    fi
+
+    if check_command ip; then
+        host_ip=$(ip route get 1.1.1.1 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i=="src"){print $(i+1); exit}}')
+    fi
+
+    if [ -z "$host_ip" ] && check_command hostname; then
+        host_ip=$(hostname -I 2>/dev/null | awk '{print $1}')
+    fi
+
+    if [ -z "$host_ip" ] && check_command ip; then
+        host_ip=$(ip -4 addr show scope global 2>/dev/null | awk '/inet /{print $2}' | cut -d/ -f1 | head -n 1)
+    fi
+
+    if [ -z "$host_ip" ]; then
+        print_error "无法自动检测宿主机 IP，无法为 GB28181/ZLM 注入正确的媒体地址"
+        print_info "请检查 iproute2/hostname 命令是否可用，或手动导出 HOST_IP 后重新执行脚本"
+        return 1
+    fi
+
+    if _is_likely_docker_bridge_ip "$host_ip"; then
+        print_warning "检测到疑似 Docker 桥接 IP: $host_ip（媒体地址可能不正确）"
+        print_warning "请在 panel.env / 环境变量中设置 HOST_IP=<宿主机局域网 IP> 后重试"
+    fi
+
+    export HOST_IP="$host_ip"
+    print_info "检测到宿主机 IP: $HOST_IP"
+    return 0
+}
+
+# 预留 ZLM RTP 端口段，避免被 Linux 临时端口抢占导致 ZLM 启动或收流异常
+configure_rtp_port_reservation() {
+    local sysctl_file="/etc/sysctl.d/99-zlm-rtp.conf"
+    local expected_config="net.ipv4.ip_local_reserved_ports = 30000-30500"
+
+    if [ "$(uname -s)" != "Linux" ]; then
+        return 0
+    fi
+
+    # PANEL 容器内写 /etc/sysctl.d 与 sysctl 只作用于容器，对宿主机无效
+    if _running_in_container; then
+        print_warning "容器环境无法配置宿主机 RTP 端口预留，已跳过"
+        print_info "建议在宿主机执行: echo '$expected_config' | sudo tee $sysctl_file && sudo sysctl --system"
+        return 0
+    fi
+
+    if [ "$EUID" -ne 0 ]; then
+        print_warning "配置 RTP 端口预留需要 root 权限，已跳过"
+        print_warning "建议使用 sudo 运行安装脚本，以固化 30000-30500 端口预留"
+        return 0
+    fi
+
+    if ! check_command sysctl; then
+        print_warning "未找到 sysctl，跳过 RTP 端口预留（可稍后手动写入 $sysctl_file）"
+        return 0
+    fi
+
+    mkdir -p /etc/sysctl.d
+
+    if [ -f "$sysctl_file" ] && grep -Fxq "$expected_config" "$sysctl_file"; then
+        print_info "RTP 端口预留已配置: 30000-30500"
+        return 0
+    fi
+
+    print_info "配置 Linux RTP 端口预留: 30000-30500"
+    cat > "$sysctl_file" << EOF
+$expected_config
+EOF
+    if ! sysctl --system > /dev/null 2>&1; then
+        print_warning "已写入 $sysctl_file，但 sysctl --system 未成功（配置将在下次重启后生效）"
+        return 0
+    fi
+    print_success "RTP 端口预留已生效"
+}
+
+prepare_runtime_environment() {
+    detect_host_ip
+    configure_rtp_port_reservation
+}
+
+# 检查命令是否存在
+check_command() {
+    if ! command -v "$1" &> /dev/null; then
+        return 1
+    fi
+    return 0
+}
+
+# shellcheck source=docker_compose_bundled.sh
+source "${SCRIPT_DIR}/docker_compose_bundled.sh"
+
+# 检查 Docker 权限
+check_docker_permission() {
+    # 首先检查 Docker daemon 是否运行
+    if ! docker info &> /dev/null; then
+        # 检查是否是权限问题还是 daemon 未运行
+        local error_msg=$(docker info 2>&1)
+        
+        if echo "$error_msg" | grep -qi "permission denied\|cannot connect"; then
+            print_error "没有权限访问 Docker daemon"
+            echo ""
+            echo "解决方案："
+            echo "  1. 将当前用户添加到 docker 组："
+            echo "     sudo usermod -aG docker $USER"
+            echo "     然后重新登录或运行: newgrp docker"
+            echo ""
+            echo "  2. 或者使用 sudo 运行此脚本："
+            echo "     sudo ./install_linux_kylin.sh $*"
+            echo ""
+        elif echo "$error_msg" | grep -qi "Is the docker daemon running"; then
+            print_error "Docker daemon 未运行"
+            echo ""
+            
+            # 检查是否是 systemd 超时问题
+            if systemctl is-active docker.service &> /dev/null; then
+                print_info "Docker 服务状态: $(systemctl is-active docker.service)"
+            elif systemctl is-failed docker.service &> /dev/null && systemctl is-failed docker.service | grep -qi "failed\|timeout"; then
+                print_warning "检测到 Docker 服务启动失败或超时"
+                echo ""
+                echo "这可能是 systemd 超时问题，请运行诊断脚本："
+                echo "  sudo .scripts/docker/diagnose_docker_systemd.sh diagnose"
+                echo ""
+                echo "然后尝试修复："
+                echo "  sudo .scripts/docker/diagnose_docker_systemd.sh fix-all"
+                echo ""
+            fi
+            
+            echo "解决方案："
+            echo "  1. 启动 Docker 服务："
+            echo "     sudo systemctl start docker"
+            echo ""
+            echo "  2. 如果启动失败，运行诊断脚本："
+            echo "     sudo .scripts/docker/diagnose_docker_systemd.sh diagnose"
+            echo ""
+            echo "  3. 尝试修复 systemd 超时问题："
+            echo "     sudo .scripts/docker/diagnose_docker_systemd.sh fix-all"
+            echo ""
+            echo "  4. 设置 Docker 服务开机自启："
+            echo "     sudo systemctl enable docker"
+            echo ""
+        else
+            print_error "无法连接到 Docker daemon"
+            echo ""
+            echo "错误信息: $error_msg"
+            echo ""
+            echo "请检查："
+            echo "  1. Docker 服务是否运行: sudo systemctl status docker"
+            echo "  2. 如果服务启动失败，运行诊断脚本："
+            echo "     sudo .scripts/docker/diagnose_docker_systemd.sh diagnose"
+            echo "  3. 当前用户是否有权限访问 Docker"
+            echo ""
+        fi
+        exit 1
+    fi
+    
+    # 验证 docker ps 命令是否可用
+    if ! docker ps &> /dev/null; then
+        print_error "Docker 命令执行失败"
+        exit 1
+    fi
+}
+
+# 检查 Docker 是否安装（进程内幂等：同一次运行重复调用直接返回）
+check_docker() {
+    [ "${_DOCKER_CHECKED:-0}" = "1" ] && return 0
+    print_info "检查 Docker 安装状态..."
+    
+    # 检查命令是否存在
+    if ! check_command docker; then
+        print_error "Docker 未安装"
+        echo ""
+        echo "安装方法："
+        echo "  Ubuntu/Debian:"
+        echo "    curl -fsSL https://get.docker.com -o get-docker.sh"
+        echo "    sudo sh get-docker.sh"
+        echo ""
+        echo "  CentOS/RHEL/麒麟系统:"
+        echo "    sudo yum install -y docker"
+        echo "    sudo systemctl start docker"
+        echo "    sudo systemctl enable docker"
+        echo ""
+        echo "  更多安装指南: https://docs.docker.com/get-docker/"
+        exit 1
+    fi
+    
+    # 获取 Docker 版本信息
+    local docker_version=$(docker --version 2>/dev/null || echo "未知版本")
+    print_success "Docker 已安装: $docker_version"
+    
+    # 检查 Docker 服务状态
+    if systemctl is-active --quiet docker.service 2>/dev/null; then
+        print_info "Docker 服务状态: 运行中"
+    elif systemctl is-enabled --quiet docker.service 2>/dev/null; then
+        print_warning "Docker 服务已启用但未运行"
+    else
+        print_warning "Docker 服务未启用"
+    fi
+    
+    # 检查权限和 daemon 状态
+    check_docker_permission "$@"
+    _DOCKER_CHECKED=1
+}
+
+# 探测 Docker Compose（v1/v2 通用实现，check_docker_compose 与 check_environment 共用）
+# 设置全局：COMPOSE_CMD（v2 优先）、COMPOSE_V1_VERSION、COMPOSE_V2_VERSION（未安装为空）
+# 返回 0 表示至少一个版本可用
+detect_compose() {
+    COMPOSE_CMD=""
+    COMPOSE_V1_VERSION=""
+    COMPOSE_V2_VERSION=""
+
+    if check_command docker-compose; then
+        COMPOSE_V1_VERSION=$(docker-compose --version 2>/dev/null || true)
+        if [ -n "$COMPOSE_V1_VERSION" ]; then
+            COMPOSE_CMD="docker-compose"
+        fi
+    fi
+
+    if docker compose version &> /dev/null; then
+        COMPOSE_V2_VERSION=$(docker compose version --short 2>/dev/null || true)
+        if [ -z "$COMPOSE_V2_VERSION" ]; then
+            COMPOSE_V2_VERSION=$(docker compose version 2>&1 | grep -iE "version|docker compose" | head -1 | sed 's/^[[:space:]]*//' || true)
+        fi
+        # 个别版本输出帮助信息而非版本号：只标记可用
+        if [ -z "$COMPOSE_V2_VERSION" ] || echo "$COMPOSE_V2_VERSION" | grep -qiE "usage|command|options"; then
+            COMPOSE_V2_VERSION="命令可用"
+        fi
+        COMPOSE_CMD="docker compose"
+    fi
+
+    [ -n "$COMPOSE_CMD" ]
+}
+
+# 检查 Docker Compose 是否安装（进程内幂等；版本不足时自动用内置离线包覆盖升级）
+check_docker_compose() {
+    [ "${_COMPOSE_CHECKED:-0}" = "1" ] && return 0
+    print_info "检查 Docker Compose 安装状态..."
+
+    local _need_fix=false _reason=""
+    if ! detect_compose; then
+        _need_fix=true
+        _reason="未安装"
+    elif ! compose_version_meets_requirement_quiet; then
+        _need_fix=true
+        _reason="版本过低（需要 v${COMPOSE_MIN_VERSION}+）"
+    fi
+
+    if [ "$_need_fix" = true ]; then
+        if bundled_compose_available; then
+            local _bundled_ver
+            _bundled_ver=$(get_bundled_compose_version 2>/dev/null || echo "未知")
+            print_warning "Docker Compose ${_reason}"
+            print_info "将使用项目内置 Docker Compose v${_bundled_ver} 离线安装/升级（架构: $(uname -m)）"
+            if [ "$EUID" -ne 0 ]; then
+                print_error "请使用 sudo 运行以自动安装/升级 Docker Compose"
+                echo ""
+                echo "或手动执行："
+                bundled_compose_manual_hint
+                exit 1
+            fi
+            if ! install_bundled_docker_compose || ! compose_version_meets_requirement_quiet; then
+                print_error "内置 Docker Compose 安装/升级失败或版本仍不符合要求"
+                exit 1
+            fi
+            detect_compose
+        else
+            print_error "Docker Compose ${_reason}"
+            echo ""
+            echo "安装方法："
+            echo "  请确保 Docker Compose v${COMPOSE_MIN_VERSION}+ 已安装"
+            echo "  更多安装指南: https://docs.docker.com/compose/install/"
+            exit 1
+        fi
+    fi
+
+    if [ -n "$COMPOSE_V1_VERSION" ]; then
+        print_success "Docker Compose v1 已安装: $COMPOSE_V1_VERSION"
+    fi
+    if [ -n "$COMPOSE_V2_VERSION" ]; then
+        print_success "Docker Compose v2 已安装: $COMPOSE_V2_VERSION"
+    fi
+    print_info "使用命令: $COMPOSE_CMD"
+    _COMPOSE_CHECKED=1
+}
+
+# Docker 镜像源 + DNS（麒麟常因 ::1/127.0.0.53 DNS 导致拉镜像失败）
+DOCKER_MIRROR="${DOCKER_MIRROR:-https://docker.m.daocloud.io/}"
+# shellcheck source=docker_mirror_common.sh
+source "${SCRIPT_DIR}/docker_mirror_common.sh"
+
+# 确保 docker-buildx 可用（Docker 26 默认 BuildKit，缺 buildx 时 docker build 直接失败）
+ensure_docker_buildx_plugin() {
+    if docker buildx version >/dev/null 2>&1; then
+        print_success "Docker buildx 已就绪: $(docker buildx version 2>/dev/null | head -1)"
+        return 0
+    fi
+
+    print_warning "未检测到 docker-buildx（BuildKit 构建需要），尝试安装..."
+
+    local arch
+    arch=$(uname -m)
+    case "$arch" in
+        x86_64|amd64) arch="amd64" ;;
+        aarch64|arm64) arch="arm64" ;;
+        *)
+            print_warning "未知架构 $arch，无法自动安装 buildx"
+            return 1
+            ;;
+    esac
+
+    # 包管理器优先
+    if check_command apt-get; then
+        apt-get install -y -qq docker-buildx-plugin >/dev/null 2>&1 || true
+    elif check_command yum; then
+        yum install -y -q docker-buildx-plugin >/dev/null 2>&1 || true
+    elif check_command dnf; then
+        dnf install -y -q docker-buildx-plugin >/dev/null 2>&1 || true
+    fi
+    if docker buildx version >/dev/null 2>&1; then
+        print_success "已通过包管理器安装 docker-buildx"
+        return 0
+    fi
+
+    local ver="${DOCKER_BUILDX_VERSION:-v0.19.3}"
+    local dest_dirs=(
+        "/usr/local/lib/docker/cli-plugins"
+        "/usr/libexec/docker/cli-plugins"
+        "${HOME}/.docker/cli-plugins"
+    )
+    local urls=(
+        "https://github.com/docker/buildx/releases/download/${ver}/buildx-${ver}.linux-${arch}"
+        "https://ghproxy.net/https://github.com/docker/buildx/releases/download/${ver}/buildx-${ver}.linux-${arch}"
+        "https://mirror.ghproxy.com/https://github.com/docker/buildx/releases/download/${ver}/buildx-${ver}.linux-${arch}"
+        "https://ghfast.top/https://github.com/docker/buildx/releases/download/${ver}/buildx-${ver}.linux-${arch}"
+    )
+    local dest url tmpf
+    tmpf=$(mktemp)
+    for dest in "${dest_dirs[@]}"; do
+        mkdir -p "$dest" 2>/dev/null || continue
+        for url in "${urls[@]}"; do
+            print_info "尝试下载 buildx: $url"
+            if curl -fsSL --connect-timeout 15 --max-time 120 "$url" -o "$tmpf" 2>/dev/null \
+                && [ -s "$tmpf" ] && head -c 4 "$tmpf" | grep -q $'\x7fELF'; then
+                install -m 0755 "$tmpf" "${dest}/docker-buildx"
+                rm -f "$tmpf"
+                if docker buildx version >/dev/null 2>&1; then
+                    print_success "已安装 docker-buildx 到 ${dest}/docker-buildx"
+                    return 0
+                fi
+            fi
+        done
+    done
+    rm -f "$tmpf"
+
+    print_error "docker-buildx 安装失败。请手动安装后重试："
+    print_info "  方式1: apt/yum install docker-buildx-plugin"
+    print_info "  方式2: 下载 buildx 二进制到 ~/.docker/cli-plugins/docker-buildx 并 chmod +x"
+    print_info "  参考: https://docs.docker.com/go/buildx/"
+    return 1
+}
+
+# 创建统一网络
+# 存在性用 docker network inspect 判断（本地 API 调用，毫秒级、离线可用）。
+# 不再用「拉取 alpine + ping 8.8.8.8」探测：该测试验证的是外网连通而非 bridge 健康，
+# 在离线/内网/防火墙环境必然失败，会把健康网络误判为损坏，进而断开运行中容器、
+# 删网重建——把常规启动变成破坏性操作。宿主机 IP 变更等罕见场景需重建时显式执行：
+#   FORCE_NETWORK_RECREATE=true ./install_linux.sh start
+create_network() {
+    print_info "检查统一网络 easyaiot-network..."
+
+    if docker network inspect easyaiot-network > /dev/null 2>&1; then
+        if [ "${FORCE_NETWORK_RECREATE:-false}" != "true" ]; then
+            print_info "网络 easyaiot-network 已存在"
+            return 0
+        fi
+        print_warning "FORCE_NETWORK_RECREATE=true：断开容器并重建网络..."
+        local containers container
+        containers=$(docker network inspect easyaiot-network --format '{{range .Containers}}{{.Name}} {{end}}' 2>/dev/null || echo "")
+        for container in $containers; do
+            print_info "断开容器 $container 与网络的连接..."
+            docker network disconnect -f easyaiot-network "$container" 2>/dev/null || true
+        done
+        # disconnect 为同步调用，全部断开后即可删除，无需 sleep
+        if ! docker network rm easyaiot-network 2>/dev/null; then
+            print_error "旧网络删除失败，请确认无容器占用后重试: docker network inspect easyaiot-network"
+            return 1
+        fi
+        print_success "旧网络已删除"
+    fi
+
+    print_info "正在创建网络 easyaiot-network..."
+    local create_output
+    if create_output=$(docker network create easyaiot-network 2>&1); then
+        print_success "网络 easyaiot-network 已创建"
+    elif echo "$create_output" | grep -qi "already exists"; then
+        print_info "网络 easyaiot-network 已存在（并发创建），继续使用"
+    elif echo "$create_output" | grep -qi "permission denied"; then
+        print_error "没有权限创建 Docker 网络"
+        print_info "请确保当前用户在 docker 组中，或使用 sudo 运行脚本"
+        return 1
+    else
+        print_error "无法创建网络 easyaiot-network: $create_output"
+        print_info "诊断建议："
+        print_info "  1. 检查 Docker 服务: sudo systemctl status docker"
+        print_info "  2. 检查权限: docker network ls"
+        print_info "  3. 查看日志: sudo journalctl -u docker.service"
+        return 1
+    fi
+}
+
+# 修复脚本文件的换行符（Windows CRLF -> Unix LF），并确保可执行位
+# 两个动作都遵循「先检测、确需变更才写」：无 \r 不重写文件，已有执行位不再 chmod，
+# 避免每次运行都产生无谓的磁盘写与 mtime/权限抖动。
+fix_line_endings() {
+    local script_file="$1"
+    [ -f "$script_file" ] || return 1
+
+    if grep -q $'\r' "$script_file" 2>/dev/null; then
+        print_info "修复 $script_file 的换行符（CRLF -> LF）..."
+        if ! sed -i 's/\r$//' "$script_file" 2>/dev/null; then
+            # 个别环境 sed -i 不可用：tr 经临时文件兜底
+            # （shell 脚本不存在行中 \r，tr -d '\r' 与 sed 's/\r$//' 语义等价，无需三级回退）
+            local temp_file
+            temp_file=$(mktemp)
+            if tr -d '\r' < "$script_file" > "$temp_file" 2>/dev/null; then
+                mv "$temp_file" "$script_file"
+            else
+                rm -f "$temp_file"
+                print_warning "$script_file 换行符修复失败（sed/tr 均不可用）"
+                return 1
+            fi
+        fi
+    fi
+
+    # 执行位独立于换行符修复：此前只在发现 CRLF 时才补 +x，LF 但无执行位的脚本会被漏掉。
+    # 子脚本统一经 `bash file` 调用本不依赖执行位，u+x 仅为手动 ./xxx.sh 兜底，粒度最小。
+    [ -x "$script_file" ] || chmod u+x "$script_file" 2>/dev/null || true
+}
+
+# 模块对应的安装脚本名（基础服务 / AI·VIDEO 麒麟脚本 / 其余标准脚本）
+module_install_script() {
+    case "$1" in
+        ".scripts/docker") echo "install_middleware_linux.sh" ;;
+        "AI"|"VIDEO")      echo "install_linux_kylin.sh" ;;
+        *)                 echo "install_linux.sh" ;;
+    esac
+}
+
+# 执行模块命令（统一流程：定位脚本 -> 修换行符 -> 执行 -> 记录日志）
+# 注：原版在基础模块的【任何】命令后固定 sleep 5（包括 stop/status/logs），
+# 已移除——安装/重启/更新流程改在调用侧用 wait_for_base_services 做精确就绪轮询。
+execute_module_command() {
+    local module=$1
+    local command=$2
+    local module_name=${MODULE_NAMES[$module]}
+    local install_file
+    install_file=$(module_install_script "$module")
+
+    if [ ! -d "$PROJECT_ROOT/$module" ]; then
+        if [ "$module" = "TRANSFORM" ]; then
+            print_info "未检测到 TRANSFORM 目录，跳过系统对接部署"
+            return 0
+        fi
+        if [ "$module" = "HARNESS" ]; then
+            print_error "未检测到 HARNESS 目录，无法部署 AI 助手"
+            return 1
+        fi
+        if [ "$module" = "TERMINAL" ]; then
+            print_error "未检测到 TERMINAL 目录，无法部署多协议终端"
+            return 1
+        fi
+        if [ "$module" = "PANEL" ]; then
+            print_info "跳过运维控制台（PANEL）：$(panel_skip_deploy_reason)（runtime 无 PANEL 目录）"
+            return 0
+        fi
+        if [ "$module" = "IDEA" ]; then
+            print_error "未检测到 IDEA 目录，无法部署在线 IDE"
+            return 1
+        fi
+        print_warning "模块 $module 不存在，跳过"
+        return 1
+    fi
+    cd "$PROJECT_ROOT/$module"
+
+    if [ ! -f "$install_file" ]; then
+        if [ "$module" = "TRANSFORM" ]; then
+            print_info "未检测到 TRANSFORM/install_linux.sh，跳过系统对接部署"
+            return 0
+        fi
+        if [ "$module" = "HARNESS" ]; then
+            print_error "未检测到 HARNESS/install_linux.sh，无法部署 AI 助手"
+            return 1
+        fi
+        if [ "$module" = "TERMINAL" ]; then
+            print_error "未检测到 TERMINAL/install_linux.sh，无法部署多协议终端"
+            return 1
+        fi
+        if [ "$module" = "PANEL" ]; then
+            print_info "跳过运维控制台（PANEL）：$(panel_skip_deploy_reason)（无 install_linux.sh）"
+            return 0
+        fi
+        if [ "$module" = "IDEA" ]; then
+            print_error "未检测到 IDEA/install_linux.sh，无法部署在线 IDE"
+            return 1
+        fi
+        print_warning "模块 $module 没有 $install_file 文件，跳过"
+        return 1
+    fi
+
+    fix_line_endings "$install_file"
+    case "$module" in
+        AI|VIDEO) print_info "执行 $module_name: $command (麒麟系统)" ;;
+        *)        print_info "执行 $module_name: $command" ;;
+    esac
+
+    local defer_agent_sync=0
+    case "$module" in
+        DEVICE|AI|RTC|POST|VIDEO|WEB|APP|VISUALIZE|TWIN|TRANSFORM) defer_agent_sync=1 ;;
+    esac
+    if [ "$defer_agent_sync" -eq 1 ]; then
+        export EASYAIOT_DEFER_PLATFORM_AGENT_SYNC=1
+    fi
+
+    ensure_deploy_profile
+    export EASYAIOT_DEPLOY_PROFILE
+    export EASYAIOT_SKIP_PROFILE_PROMPT
+    export EASYAIOT_SKIP_IMAGE_PROMPT
+    export EASYAIOT_SKIP_BUILD
+
+    # ⚠️ 失败判定必须取 PIPESTATUS[0]（子脚本退出码）：
+    # 脚本未开 pipefail（全局开会让 `docker ps | grep -q` 类管道误报），
+    # `if 子脚本 | tee` 取到的是 tee 的退出码（恒 0），曾导致所有模块失败都被报成"成功"。
+    # 不加 || true：本函数所有调用点均处于 if/|| 守卫上下文，set -e 不会触发；
+    # 若 tee 写盘失败（磁盘满），加 || true 反而会把 PIPESTATUS 冲成 0、掩盖模块失败。
+    local rc
+    bash "$install_file" "$command" 2>&1 | tee -a "$LOG_FILE"
+    rc=${PIPESTATUS[0]}
+
+    if [ "$defer_agent_sync" -eq 1 ]; then
+        unset EASYAIOT_DEFER_PLATFORM_AGENT_SYNC
+    fi
+
+    if [ "$rc" -eq 0 ]; then
+        print_success "$module_name: $command 执行成功"
+        return 0
+    else
+        print_error "$module_name: $command 执行失败 (exit $rc)"
+        return 1
+    fi
+}
+
+# 等待服务就绪
+wait_for_service() {
+    local service_name=$1
+    local port=$2
+    local health_endpoint=$3
+    local max_attempts=60
+    local attempt=0
+    
+    while [ $attempt -lt $max_attempts ]; do
+        # 尝试多种方式检测服务
+        if [ -n "$health_endpoint" ]; then
+            # 使用健康检查端点
+            if curl -s --connect-timeout 2 "http://localhost:$port$health_endpoint" > /dev/null 2>&1; then
+                return 0
+            fi
+        else
+            # 使用端口检测
+            if command -v nc &> /dev/null && nc -z localhost $port 2>/dev/null; then
+                return 0
+            elif command -v timeout &> /dev/null && timeout 1 bash -c "cat < /dev/null > /dev/tcp/localhost/$port" 2>/dev/null; then
+                return 0
+            elif curl -s --connect-timeout 1 "http://localhost:$port" > /dev/null 2>&1; then
+                return 0
+            fi
+        fi
+        attempt=$((attempt + 1))
+        sleep 2
+    done
+    
+    return 1
+}
+
+# 验证服务健康状态
+verify_service_health() {
+    local module=$1
+    local module_name=${MODULE_NAMES[$module]}
+    local port=${MODULE_PORTS[$module]}
+    local health_endpoint=${MODULE_HEALTH_ENDPOINTS[$module]}
+    
+    print_info "验证 $module_name (端口: $port)..."
+    
+    if wait_for_service "$module_name" "$port" "$health_endpoint"; then
+        # 检查HTTP响应
+        if [ -n "$health_endpoint" ]; then
+            response=$(curl -s -o /dev/null -w "%{http_code}" "http://localhost:$port$health_endpoint" 2>/dev/null || echo "000")
+            if [ "$response" = "200" ] || [ "$response" = "000" ]; then
+                print_success "$module_name 运行正常"
+                return 0
+            else
+                print_warning "$module_name 响应异常 (HTTP $response)"
+                return 1
+            fi
+        else
+            print_success "$module_name 运行正常"
+            return 0
+        fi
+    else
+        print_error "$module_name 未就绪"
+        return 1
+    fi
+}
+
+# 安装所有服务
+install_linux() {
+    print_section "开始安装所有服务 (麒麟系统)"
+    
+    select_deploy_profile_for_install || return 1
+    if [ "${EASYAIOT_EDGE_MORPHOLOGY:-}" = "integrated" ]; then
+        run_edge_integrated_install
+        return $?
+    fi
+    export EASYAIOT_INSTALL_SCRIPT=".scripts/docker/install_linux_kylin.sh"
+    if ! runtime_images_acquire; then
+        print_error "预构建镜像获取失败，已中止安装"
+        return 1
+    fi
+
+    detect_architecture
+    check_docker "$@"
+    check_docker_compose
+    # ★ 必须先修宿主机 /etc/resolv.conf：daemon.json 的 dns 不能修复 dockerd 拉镜像
+    ensure_host_dns_for_docker "docker.cnb.cool" || print_warning "宿主机 DNS 异常，后续拉取/构建可能失败"
+    configure_docker_mirror
+    ensure_docker_buildx_plugin || print_warning "buildx 未就绪，后续本地 docker build 可能失败"
+    prepare_runtime_environment
+    create_network
+    
+    local _skip_build=0
+    if runtime_images_should_skip_build; then
+        _skip_build=1
+    else
+        if runtime_is_source_free_runtime; then
+            print_error "当前为 PANEL 无源码 runtime，禁止本地 docker build"
+            print_error "请先确保预构建镜像拉取成功后再安装（bash .scripts/docker/install_linux_kylin.sh pull）"
+            return 1
+        fi
+        print_info "将进行本地构建（各模块 docker build，耗时较长）"
+    fi
+    
+    local success_count=0
+    local total_count=${#MODULES[@]}
+    
+    for module in "${MODULES[@]}"; do
+        if ! module_enabled_for_deploy_profile "$module"; then
+            if [ "$module" = "PANEL" ]; then
+                print_info "跳过运维控制台（PANEL）：$(panel_skip_deploy_reason)"
+            else
+                print_info "跳过 ${MODULE_NAMES[$module]}（当前部署形态 ${EASYAIOT_DEPLOY_PROFILE} 不包含此模块）"
+            fi
+            continue
+        fi
+        print_section "安装 ${MODULE_NAMES[$module]}"
+        if [ "$_skip_build" -eq 1 ] && [ "$module" != ".scripts/docker" ]; then
+            print_info "镜像已从远程拉取，跳过 docker build，直接启动 ${MODULE_NAMES[$module]}"
+        fi
+        if execute_module_command "$module" "install"; then
+            success_count=$((success_count + 1))
+            # 基础服务装完后精确等待 PostgreSQL/Nacos/Redis 就绪（取代原固定 sleep 5）
+            if [ "$module" = ".scripts/docker" ]; then
+                wait_for_base_services
+            fi
+        else
+            print_error "${MODULE_NAMES[$module]} 安装失败，已跳过并继续后续模块"
+            if [ -n "${LOG_FILE:-}" ] && [ -f "$LOG_FILE" ]; then
+                print_error "日志末尾 (${LOG_FILE}):"
+                tail -n 40 "$LOG_FILE" 2>/dev/null | while IFS= read -r _line; do print_error "  ${_line}"; done || true
+            fi
+        fi
+        echo ""
+    done
+    
+    print_section "安装完成"
+    echo "成功安装: $success_count / $total_count 个模块"
+    
+    if [ $success_count -eq $total_count ]; then
+        print_success "所有模块安装成功！"
+        ensure_platform_agent_after_stack
+        ensure_flow_demo_after_stack
+    else
+        print_warning "部分模块安装失败，请检查日志"
+        exit 1
+    fi
+}
+
+# 通用容器就绪等待：wait_for_container_ready <显示名> <最大次数> <间隔秒> <检测命令...>
+# 检测命令退出码 0 即就绪；短间隔精确轮询，就绪即刻返回（无固定长 sleep）
+wait_for_container_ready() {
+    local name=$1 max_attempts=$2 interval=$3
+    shift 3
+    local attempt=0
+    local elapsed=0
+    local progress_interval=10  # 每 10 次检测输出一次友好提示
+    print_info "等待 ${name} 服务就绪..."
+    while [ $attempt -lt $max_attempts ]; do
+        if "$@" > /dev/null 2>&1; then
+            print_success "${name} 服务已就绪"
+            return 0
+        fi
+        attempt=$((attempt + 1))
+        sleep "$interval"
+        elapsed=$((elapsed + interval))
+        # 每 progress_interval 次检测输出友好提示，让用户知道没有卡死
+        if [ $((attempt % progress_interval)) -eq 0 ] && [ $attempt -lt $max_attempts ]; then
+            print_info "  ${name} 仍在启动中...（已等待 ${elapsed}s，将继续等待）"
+        fi
+    done
+    print_warning "${name} 服务未在预期时间内就绪（已等待 ${elapsed}s），继续执行..."
+    return 1
+}
+
+# 仅当容器在运行时才等待（容器未启动直接跳过）
+container_running() {
+    docker ps --filter "name=$1" --format "{{.Names}}" | grep -q "$1"
+}
+
+# 等待基础服务就绪（PostgreSQL / Nacos / Redis）
+wait_for_base_services() {
+    print_info "等待基础服务就绪..."
+    if container_running postgres-server; then
+        wait_for_container_ready "PostgreSQL" 60 2 docker exec postgres-server pg_isready -U postgres || true
+    fi
+    if container_running nacos-server; then
+            wait_for_container_ready "Nacos" 90 2 bash -c 'curl -sf --connect-timeout 2 --max-time 5 http://127.0.0.1:8848/nacos/actuator/health >/dev/null 2>&1 || docker exec nacos-server curl -sf --connect-timeout 2 --max-time 5 http://127.0.0.1:8848/nacos/actuator/health >/dev/null 2>&1 || [ "$(docker inspect -f "{{.State.Health.Status}}" nacos-server 2>/dev/null)" = "healthy" ]' || true
+    fi
+    if container_running redis-server; then
+        wait_for_container_ready "Redis" 30 1 docker exec redis-server redis-cli ping || true
+    fi
+}
+
+# 业务模块清单（MODULES 去掉基础服务，并按部署形态过滤），结果写入全局数组 BIZ_MODULES
+collect_biz_modules() {
+    ensure_deploy_profile
+    BIZ_MODULES=()
+    local module
+    for module in "${MODULES[@]}"; do
+        [ "$module" = ".scripts/docker" ] && continue
+        module_enabled_for_deploy_profile "$module" || continue
+        BIZ_MODULES+=("$module")
+    done
+}
+
+# 并行执行一批模块命令：run_modules_parallel <command> <module...>
+# 各模块在子 shell 中执行、输出写入独立日志（避免终端交叉错行），
+# 全部结束后按模块顺序回放结果，失败的展示日志尾部。返回失败模块数。
+run_modules_parallel() {
+    local command=$1; shift
+    local pids=() logs=() mods=()
+    local module
+    for module in "$@"; do
+        local mlog="${LOG_DIR}/${command}_$(echo "$module" | tr '/' '_')_$$.log"
+        : > "$mlog"  # 截断可能残留的同名旧文件（$$ 复用场景），避免 tee -a 回放陈旧内容
+        ( LOG_FILE="$mlog"; execute_module_command "$module" "$command" > /dev/null 2>&1 ) &
+        pids+=($!); logs+=("$mlog"); mods+=("$module")
+    done
+    # Ctrl-C/终止时清理临时日志，避免 logs/ 目录残留
+    trap 'rm -f "${logs[@]}" 2>/dev/null' INT TERM
+
+    local i fail=0
+    for i in "${!pids[@]}"; do
+        if wait "${pids[$i]}"; then
+            print_success "${MODULE_NAMES[${mods[$i]}]}: $command 完成"
+        else
+            fail=$((fail + 1))
+            print_error "${MODULE_NAMES[${mods[$i]}]}: $command 失败，日志尾部："
+            tail -n 40 "${logs[$i]}" 2>/dev/null || true
+        fi
+        # 回放进主日志后清理临时文件
+        cat "${logs[$i]}" >> "$LOG_FILE" 2>/dev/null || true
+        rm -f "${logs[$i]}"
+    done
+    trap - INT TERM
+    return $fail
+}
+
+# 启动所有服务
+start_all() {
+    print_section "启动所有服务 (麒麟系统)"
+    
+    ensure_deploy_profile
+    print_info "部署形态: $(_deploy_profile_desc) (EASYAIOT_DEPLOY_PROFILE=${EASYAIOT_DEPLOY_PROFILE})"
+    detect_architecture
+    check_docker "$@"
+    check_docker_compose
+    configure_docker_mirror
+    prepare_runtime_environment
+    create_network
+
+    # HARNESS 先于 IDEA（失败跳过并继续后续模块）
+    local module
+    for module in HARNESS TERMINAL IDEA; do
+        if module_enabled_for_deploy_profile "$module"; then
+            print_section "启动 ${MODULE_NAMES[$module]}"
+            if ! execute_module_command "$module" "start"; then
+                print_error "${MODULE_NAMES[$module]} 启动失败，已跳过并继续后续模块"
+                if [ -n "${LOG_FILE:-}" ] && [ -f "$LOG_FILE" ]; then
+                    print_error "日志末尾 (${LOG_FILE}):"
+                    tail -n 40 "$LOG_FILE" 2>/dev/null | while IFS= read -r _line; do print_error "  ${_line}"; done || true
+                fi
+            fi
+            echo ""
+        fi
+    done
+    
+    # 先启动基础服务（.scripts/docker）
+    print_section "启动基础服务"
+    if ! execute_module_command ".scripts/docker" "start"; then
+        print_error "基础服务启动失败，已跳过并继续后续模块"
+        if [ -n "${LOG_FILE:-}" ] && [ -f "$LOG_FILE" ]; then
+            print_error "日志末尾 (${LOG_FILE}):"
+            tail -n 40 "$LOG_FILE" 2>/dev/null | while IFS= read -r _line; do print_error "  ${_line}"; done || true
+        fi
+    fi
+    echo ""
+
+    # 等待基础服务就绪
+    wait_for_base_services
+    echo ""
+
+    # 再启动其他服务。DEVICE/AI/VIDEO/WEB 启动期互不依赖（各自只连基础服务），
+    # 默认并行启动（仅 compose up，无构建负载）；PARALLEL_MODULES=false 可回退串行。
+    collect_biz_modules
+    local -a start_modules=()
+    local module
+    for module in "${BIZ_MODULES[@]}"; do
+        is_bootstrap_module "$module" && continue
+        start_modules+=("$module")
+    done
+    if [ "${PARALLEL_MODULES:-true}" = "true" ]; then
+        if [ ${#start_modules[@]} -gt 0 ]; then
+            print_info "并行启动业务模块: ${start_modules[*]}（PARALLEL_MODULES=false 可回退串行）"
+            run_modules_parallel "start" "${start_modules[@]}" || print_warning "部分模块启动失败，详见上方日志"
+        fi
+    else
+        for module in "${start_modules[@]}"; do
+            execute_module_command "$module" "start" || print_warning "${MODULE_NAMES[$module]} 启动失败，继续其余模块"
+            echo ""
+        done
+    fi
+
+    print_success "所有服务启动完成"
+    ensure_platform_agent_after_stack
+    ensure_flow_demo_after_stack
+}
+
+# 停止所有服务
+stop_all() {
+    print_section "停止所有服务"
+    
+    check_docker "$@"
+    check_docker_compose
+    
+    # 逆序停止（尽力而为：单个失败不阻断其余模块停止）
+    for ((idx=${#MODULES[@]}-1 ; idx>=0 ; idx--)); do
+        execute_module_command "${MODULES[idx]}" "stop" || print_warning "${MODULE_NAMES[${MODULES[idx]}]} 停止失败，继续其余模块"
+        echo ""
+    done
+
+    print_success "所有服务已停止"
+}
+
+# 仅停止业务运行时模块（不含 Nacos/PostgreSQL 等中间件），便于释放 build-runtime 镜像占用
+# 可选参数 only_module：仅停止该模块（clean-build-runtime <模块> 使用），为空则停止全部业务模块
+stop_runtime_modules() {
+    local only_module="${1:-}"
+    if [ -n "$only_module" ]; then
+        print_section "停止业务运行时服务（保留中间件，仅 ${MODULE_NAMES[$only_module]:-$only_module}）"
+    else
+        print_section "停止业务运行时服务（保留中间件）"
+    fi
+
+    check_docker
+    check_docker_compose
+
+    collect_biz_modules
+    local -a stop_modules=("${BIZ_MODULES[@]}")
+    if [ -n "$only_module" ]; then
+        stop_modules=("$only_module")
+    fi
+    local idx module
+    for ((idx=${#stop_modules[@]}-1 ; idx>=0 ; idx--)); do
+        module="${stop_modules[$idx]}"
+        # 含 IDEA / PANEL，便于 clean-build-runtime 释放对应运行时镜像
+        execute_module_command "$module" "stop" || print_warning "${MODULE_NAMES[$module]} 停止失败，继续其余模块"
+        echo ""
+    done
+
+    if [ -n "$only_module" ]; then
+        print_success "${MODULE_NAMES[$only_module]:-$only_module} 已停止（中间件未停止）"
+    else
+        print_success "业务运行时服务已停止（中间件未停止）"
+    fi
+}
+
+# 重启所有服务
+restart_all() {
+    print_section "重启所有服务 (麒麟系统)"
+    
+    ensure_deploy_profile
+    print_info "部署形态: $(_deploy_profile_desc) (EASYAIOT_DEPLOY_PROFILE=${EASYAIOT_DEPLOY_PROFILE})"
+    detect_architecture
+    check_docker "$@"
+    check_docker_compose
+    configure_docker_mirror
+    prepare_runtime_environment
+    create_network
+    
+    for module in "${MODULES[@]}"; do
+        if ! module_enabled_for_deploy_profile "$module"; then
+            continue
+        fi
+        if execute_module_command "$module" "restart"; then
+            # 基础服务重启后精确等待就绪，再重启依赖它的业务模块（取代原固定 sleep 5）
+            if [ "$module" = ".scripts/docker" ]; then
+                wait_for_base_services
+            fi
+        else
+            print_warning "${MODULE_NAMES[$module]} 重启失败，已跳过并继续其余模块"
+            if [ -n "${LOG_FILE:-}" ] && [ -f "$LOG_FILE" ]; then
+                print_error "日志末尾 (${LOG_FILE}):"
+                tail -n 40 "$LOG_FILE" 2>/dev/null | while IFS= read -r _line; do print_error "  ${_line}"; done || true
+            fi
+        fi
+        echo ""
+    done
+
+    print_success "所有服务重启完成"
+    ensure_platform_agent_after_stack
+    ensure_flow_demo_after_stack
+}
+
+# 查看所有服务状态
+status_all() {
+    print_section "所有服务状态"
+    
+    check_docker "$@"
+    check_docker_compose
+    
+    for module in "${MODULES[@]}"; do
+        print_section "${MODULE_NAMES[$module]} 状态"
+        execute_module_command "$module" "status" || true
+        echo ""
+    done
+}
+
+# 查看日志
+# 参数改名 target_module：原版 local module 与下方 for module 循环变量同名，
+# 循环会覆盖参数值（遮蔽），靠"恰好不再使用"才没出错，易引入回归。
+view_logs() {
+    local target_module=${1:-""}
+
+    check_docker
+    check_docker_compose
+
+    if [ -z "$target_module" ]; then
+        print_info "查看所有服务日志..."
+        local module
+        for module in "${MODULES[@]}"; do
+            print_section "${MODULE_NAMES[$module]} 日志"
+            execute_module_command "$module" "logs" || true
+            echo ""
+        done
+    else
+        print_info "查看 $target_module 服务日志..."
+        execute_module_command "$target_module" "logs" || true
+    fi
+}
+
+# 构建所有镜像
+# 各模块构建互不依赖，PARALLEL_BUILD=true 时并行执行：
+#   - 每个模块在子 shell 中构建，输出写入独立日志（避免终端交叉错行）
+#   - 全部结束后按模块顺序回放结果，失败的展示日志尾部
+# 默认串行：Java/Node/Python 构建内存峰值高，小内存服务器并行易 OOM，由使用者显式选择。
+build_all() {
+    print_section "构建所有镜像 (麒麟系统)"
+
+    detect_architecture
+    check_docker "$@"
+    check_docker_compose
+
+    if [ "${PARALLEL_BUILD:-false}" = "true" ]; then
+        print_info "并行构建模式（PARALLEL_BUILD=true），各模块日志将在结束后汇总展示"
+        local active_modules=()
+        local module
+        for module in "${MODULES[@]}"; do
+            module_enabled_for_deploy_profile "$module" && active_modules+=("$module")
+        done
+        if ! run_modules_parallel "build" "${active_modules[@]}"; then
+            print_error "部分模块构建失败，请检查日志: $LOG_FILE"
+            exit 1
+        fi
+    else
+        local module
+        for module in "${MODULES[@]}"; do
+            module_enabled_for_deploy_profile "$module" || continue
+            if ! execute_module_command "$module" "build"; then
+                print_warning "${MODULE_NAMES[$module]} 构建失败，已跳过并继续其余模块"
+                if [ -n "${LOG_FILE:-}" ] && [ -f "$LOG_FILE" ]; then
+                    print_error "日志末尾 (${LOG_FILE}):"
+                    tail -n 40 "$LOG_FILE" 2>/dev/null | while IFS= read -r _line; do print_error "  ${_line}"; done || true
+                fi
+            fi
+            echo ""
+        done
+    fi
+
+    print_success "所有镜像构建完成"
+}
+
+pull_runtime_images() {
+    detect_architecture
+    check_docker "$@"
+    runtime_images_prepare_pull_interactive
+    runtime_images_export_for_invoke
+    runtime_images_invoke pull || exit 1
+    export EASYAIOT_SKIP_BUILD=1
+    export EASYAIOT_SKIP_IMAGE_PROMPT=1
+}
+
+build_runtime_images() {
+    detect_architecture
+    check_docker "$@"
+    runtime_apply_build_module_arg "${2:-}" || exit 1
+    runtime_images_prepare_build_interactive
+    runtime_images_export_for_invoke
+    runtime_images_invoke build || exit 1
+}
+
+
+# 清理所有服务
+clean_all() {
+    print_warning "这将删除所有容器、镜像和数据卷，确定要继续吗？(y/N)"
+    # 非交互 stdin(EOF) 下 read 返回非 0，set -e 会无声退出——兜底为空(等同取消)
+    read -r response || response=""
+    
+    if [[ "$response" =~ ^([yY][eE][sS]|[yY])$ ]]; then
+        print_section "清理所有服务"
+        
+        check_docker "$@"
+        check_docker_compose
+        
+        # 逆序清理（尽力而为：单个失败不阻断其余模块清理）
+        for ((idx=${#MODULES[@]}-1 ; idx>=0 ; idx--)); do
+            execute_module_command "${MODULES[idx]}" "clean" || print_warning "${MODULE_NAMES[${MODULES[idx]}]} 清理失败，继续其余模块"
+            echo ""
+        done
+        
+        # 清理网络
+        print_info "清理网络..."
+        docker network rm easyaiot-network 2>/dev/null || true
+        
+        print_success "清理完成"
+    else
+        print_info "已取消清理操作"
+    fi
+}
+
+# 清理 build-runtime 构建产物：先停止服务，再调用 cleanup_build_runtime.sh
+# 用法: clean-build-runtime [模块] [选项...]
+#   模块为可选的 build-runtime 模块名（HARNESS|TERMINAL|IDEA|DEVICE|AI|RTC|POST|VIDEO|WEB|APP|VISUALIZE|TWIN|TRANSFORM|PANEL），
+#   指定后仅停止该模块服务、仅清理该模块镜像与该模块 .build-cache；其余选项原样透传给 cleanup_build_runtime.sh。
+clean_build_runtime() {
+    shift
+    local module=""
+    local -a cleanup_args=()
+    while [ $# -gt 0 ]; do
+        case "$1" in
+            --module|-m)
+                if [ $# -lt 2 ]; then
+                    print_error "参数 $1 缺少模块名"
+                    exit 2
+                fi
+                module="$2"
+                shift 2
+                ;;
+            --*|-*)
+                cleanup_args+=("$1")
+                shift
+                ;;
+            *)
+                if [ -z "$module" ]; then
+                    module="$1"
+                else
+                    cleanup_args+=("$1")
+                fi
+                shift
+                ;;
+        esac
+    done
+
+    local -a module_args=()
+    if [ -n "$module" ]; then
+        local normalized
+        normalized=$(runtime_normalize_build_module "$module")
+        if [ "$normalized" = "INVALID" ]; then
+            print_error "无效的运行时模块: ${module}，可选: $(runtime_build_module_help)"
+            exit 2
+        fi
+        if [ -n "$normalized" ]; then
+            module="$normalized"
+            module_args=(--module "$module")
+            print_info "仅清理模块: ${module}（其余模块镜像与构建缓存不受影响）"
+        fi
+    fi
+
+    # 交互模式（无参数、TTY、非菜单调用）询问是否仅清理指定模块；非交互环境保持原默认全量清理
+    if [ -z "$module" ] && [ ${#cleanup_args[@]} -eq 0 ] \
+        && [ "${EASYAIOT_FROM_MENU:-0}" != "1" ] && [ -t 0 ]; then
+        echo ""
+        local scope_resp=""
+        printf '%s' "是否仅清理指定模块（其余模块镜像与构建缓存不受影响）？(y/N) "
+        read -r scope_resp || scope_resp=""
+        case "${scope_resp:-N}" in
+            y|Y|yes|YES)
+                runtime_interactive_pick_module
+                if [ -n "${RUNTIME_PICKED_MODULE:-}" ]; then
+                    module="${RUNTIME_PICKED_MODULE}"
+                    module_args=(--module "$module")
+                    print_info "仅清理模块: ${module}（其余模块镜像与构建缓存不受影响）"
+                else
+                    print_info "已选择全部模块，按默认方式清理"
+                fi
+                echo ""
+                ;;
+        esac
+    fi
+
+    print_section "清理 build-runtime 构建产物"
+    check_docker
+
+    print_info "步骤 1/2: 停止业务运行时服务（保留中间件）..."
+    stop_runtime_modules "$module"
+
+    print_info "步骤 2/2: 清理 build-runtime 镜像与构建缓存..."
+    if [ "${EASYAIOT_FROM_MENU:-0}" = "1" ] && [ ${#cleanup_args[@]} -eq 0 ] && [ -z "$module" ]; then
+        bash "${SCRIPT_DIR}/cleanup_build_runtime.sh"
+    elif [ ${#cleanup_args[@]} -eq 0 ] && [ -z "$module" ]; then
+        bash "${SCRIPT_DIR}/cleanup_build_runtime.sh" -y
+    elif [ -z "$module" ]; then
+        bash "${SCRIPT_DIR}/cleanup_build_runtime.sh" "${cleanup_args[@]}"
+    elif [ ${#cleanup_args[@]} -eq 0 ]; then
+        bash "${SCRIPT_DIR}/cleanup_build_runtime.sh" "${module_args[@]}" -y
+    else
+        bash "${SCRIPT_DIR}/cleanup_build_runtime.sh" "${module_args[@]}" "${cleanup_args[@]}"
+    fi
+}
+
+# 更新所有服务
+update_all() {
+    print_section "更新所有服务 (麒麟系统)"
+    print_info "准备更新环境（部署形态 / Docker / 镜像来源）..."
+
+    ensure_deploy_profile
+    print_info "部署形态: $(_deploy_profile_desc) (EASYAIOT_DEPLOY_PROFILE=${EASYAIOT_DEPLOY_PROFILE})"
+    detect_architecture
+    check_docker "$@"
+    check_docker_compose
+    configure_docker_mirror
+    export EASYAIOT_INSTALL_SCRIPT=".scripts/docker/install_linux_kylin.sh"
+    export EASYAIOT_SKIP_PROFILE_PROMPT=1
+    export EASYAIOT_RUNTIME_TAG="${EASYAIOT_RUNTIME_TAG:-latest}"
+    print_info "选择镜像更新方式..."
+    runtime_images_acquire_for_update
+    print_info "准备运行时环境..."
+    prepare_runtime_environment
+    create_network
+
+    if runtime_images_should_skip_build; then
+        print_info "镜像已从远程拉取，业务模块将跳过 docker build"
+    else
+        print_info "将进行本地重建更新（各模块 docker build，耗时较长）"
+    fi
+    
+    # HARNESS 先于 IDEA（失败跳过并继续后续模块）
+    collect_biz_modules
+    local module
+    for module in HARNESS TERMINAL IDEA; do
+        if module_enabled_for_deploy_profile "$module"; then
+            print_section "更新 ${MODULE_NAMES[$module]}"
+            if ! execute_module_command "$module" "update"; then
+                print_error "${MODULE_NAMES[$module]} 更新失败，已跳过并继续后续模块"
+                if [ -n "${LOG_FILE:-}" ] && [ -f "$LOG_FILE" ]; then
+                    print_error "日志末尾 (${LOG_FILE}):"
+                    tail -n 40 "$LOG_FILE" 2>/dev/null | while IFS= read -r _line; do print_error "  ${_line}"; done || true
+                fi
+            fi
+            echo ""
+        fi
+    done
+
+    # 基础服务先更新并等就绪，业务模块随后
+    if execute_module_command ".scripts/docker" "update"; then
+        wait_for_base_services
+    else
+        print_warning "${MODULE_NAMES[".scripts/docker"]} 更新失败，继续其余模块"
+    fi
+    echo ""
+
+    # 业务模块更新：update 可能包含重建镜像（构建内存峰值高），默认串行；
+    # 机器内存充裕时可 PARALLEL_MODULES=true 并行提速
+    local -a update_modules=()
+    local module
+    for module in "${BIZ_MODULES[@]}"; do
+        is_bootstrap_module "$module" && continue
+        update_modules+=("$module")
+    done
+    if [ "${PARALLEL_MODULES:-false}" = "true" ]; then
+        if [ ${#update_modules[@]} -gt 0 ]; then
+            print_info "并行更新业务模块: ${update_modules[*]}"
+            run_modules_parallel "update" "${update_modules[@]}" || print_warning "部分模块更新失败，详见上方日志"
+        fi
+    else
+        for module in "${update_modules[@]}"; do
+            execute_module_command "$module" "update" || print_warning "${MODULE_NAMES[$module]} 更新失败，继续其余模块"
+            echo ""
+        done
+    fi
+
+    print_success "所有服务更新完成"
+    ensure_platform_agent_after_stack
+    ensure_flow_demo_after_stack
+}
+
+# 验证所有服务
+verify_all() {
+    print_section "验证所有服务"
+    
+    check_docker "$@"
+    
+    local success_count=0
+    local total_count=${#MODULES[@]}
+    local failed_modules=()
+    
+    for module in "${MODULES[@]}"; do
+        module_enabled_for_deploy_profile "$module" || continue
+        if verify_service_health "$module"; then
+            success_count=$((success_count + 1))
+        else
+            failed_modules+=("${MODULE_NAMES[$module]}")
+        fi
+        echo ""
+    done
+    
+    print_section "验证结果"
+    echo "成功: ${GREEN}$success_count${NC} / $total_count"
+    
+    if [ $success_count -eq $total_count ]; then
+        print_success "所有服务运行正常！"
+        echo ""
+        echo -e "${GREEN}服务访问地址:${NC}"
+        echo -e "  IDEA 在线 IDE:         http://localhost:9300"
+        if module_enabled_for_deploy_profile HARNESS; then
+            echo -e "  AI 助手 (HARNESS):      http://localhost:3080"
+        fi
+        if module_enabled_for_deploy_profile TERMINAL; then
+            echo -e "  终端助手 (TERMINAL):    http://localhost:9245"
+        fi
+        echo -e "  基础服务 (Nacos):     http://localhost:8848/nacos"
+        echo -e "  基础服务 (RustFS):     http://localhost:9000 (API), http://localhost:9001 (Console)"
+        echo -e "  基础服务 (Milvus):    http://localhost:9091 (Health), localhost:19530 (gRPC)"
+        echo -e "  Device服务 (Gateway):  http://localhost:48080"
+        echo -e "  AI服务:                http://localhost:5000"
+        echo -e "  RTC服务:               http://localhost:6100"
+        echo -e "  POST服务:              http://localhost:8089/readyz"
+        echo -e "  Video服务:             http://localhost:6000"
+        echo -e "  Web前端:               https://localhost:8888"
+        if module_enabled_for_deploy_profile APP; then
+            echo -e "  App移动端H5:           http://localhost:9010"
+        fi
+        if module_enabled_for_deploy_profile VISUALIZE; then
+            echo -e "  可视化编辑器:           http://localhost:8002"
+        fi
+        if module_enabled_for_deploy_profile TWIN; then
+            echo -e "  数字孪生引擎:           http://localhost:8003"
+        fi
+        if module_enabled_for_deploy_profile TRANSFORM; then
+            echo -e "  系统对接 (TRANSFORM):   http://localhost:48096"
+        fi
+        if module_enabled_for_deploy_profile PANEL; then
+            echo -e "  运维控制台 (PANEL):     http://localhost:9200"
+        fi
+        echo ""
+        return 0
+    else
+        print_warning "部分服务未就绪:"
+        for failed in "${failed_modules[@]}"; do
+            echo -e "  ${RED}✗ $failed${NC}"
+        done
+        echo ""
+        print_info "查看日志: ./install_linux_kylin.sh logs"
+        return 1
+    fi
+}
+
+# 检查 Docker 和 Docker Compose 安装状态
+check_environment() {
+    print_section "检查运行环境 (麒麟系统)"
+    
+    detect_architecture
+    echo ""
+    print_info "=== 检查 Docker ==="
+    if check_command docker; then
+        local docker_version=$(docker --version 2>/dev/null || echo "未知版本")
+        print_success "Docker 已安装: $docker_version"
+        
+        # 检查 Docker 服务状态
+        if systemctl is-active --quiet docker.service 2>/dev/null; then
+            print_info "Docker 服务状态: 运行中"
+        elif systemctl is-enabled --quiet docker.service 2>/dev/null; then
+            print_warning "Docker 服务已启用但未运行"
+        else
+            print_warning "Docker 服务未启用"
+        fi
+        
+        # 检查 Docker daemon 是否可访问
+        if docker info &> /dev/null; then
+            print_success "Docker daemon 可访问"
+            
+            # 显示 Docker 信息
+            local docker_root=$(docker info 2>/dev/null | grep "Docker Root Dir" | awk '{print $4}' || echo "未知")
+            print_info "Docker 根目录: $docker_root"
+        else
+            local error_msg=$(docker info 2>&1)
+            if echo "$error_msg" | grep -qi "permission denied"; then
+                print_error "Docker daemon 权限不足"
+            elif echo "$error_msg" | grep -qi "Is the docker daemon running"; then
+                print_error "Docker daemon 未运行"
+            else
+                print_error "无法连接到 Docker daemon"
+            fi
+        fi
+    else
+        print_error "Docker 未安装"
+    fi
+    
+    echo ""
+    print_info "=== 检查 Docker Compose ==="
+    if detect_compose; then
+        if [ -n "$COMPOSE_V1_VERSION" ]; then
+            print_success "Docker Compose v1 已安装: $COMPOSE_V1_VERSION"
+        fi
+        if [ -n "$COMPOSE_V2_VERSION" ]; then
+            print_success "Docker Compose v2 已安装: $COMPOSE_V2_VERSION"
+        fi
+    else
+        print_error "Docker Compose 未安装"
+    fi
+    
+    echo ""
+    print_info "=== 系统信息 ==="
+    print_info "操作系统: $(uname -s) $(uname -r)"
+    print_info "架构: $(uname -m) (ARM)"
+    if [ -f /etc/kylin-release ] || [ -f /etc/neokylin-release ] || grep -qi "kylin" /etc/os-release 2>/dev/null; then
+        print_info "系统类型: 麒麟系统"
+    fi
+    print_info "用户: $(whoami)"
+    
+    echo ""
+    print_section "检查完成"
+}
+
+# 显示帮助信息
+show_help() {
+    echo "EasyAIoT 统一安装脚本 (麒麟系统版本)"
+    echo ""
+    echo "使用方法:"
+    echo "  ./install_linux_kylin.sh                 - 打开交互式引导（推荐新手）"
+    echo "  ./install_linux_kylin.sh menu            - 同上"
+    echo "  ./install_linux_kylin.sh [命令] [模块]"
+    echo ""
+    echo "交互引导两层结构:"
+    echo "  1) 部署 — 安装/启停/更新/状态/日志等"
+    echo "  2) 分析 — 日志合并/磁盘占用/健康检查等"
+    echo "  3) 官网 — SITE 官方网站独立部署"
+    echo ""
+    echo "可用命令:"
+    echo "  install         - 安装并启动所有服务（首次运行）"
+    echo "  start           - 启动所有服务"
+    echo "  stop            - 停止所有服务"
+    echo "  restart         - 重启所有服务"
+    echo "  status          - 查看所有服务状态"
+    echo "  logs            - 查看所有服务日志"
+    echo "  logs [模块]     - 查看指定模块日志"
+    echo "  build           - 重新构建所有镜像（各模块本地构建）"
+    echo "  build-runtime [模块] - 构建/推送运行时镜像到远程仓库（可选 $(runtime_build_module_pipe_list)）"
+    echo "  pull            - 从远程仓库拉取预构建运行时镜像（交互式，默认 full）"
+    echo "  clean           - 清理所有容器和镜像"
+    echo "  clean-build-runtime [模块] - 清理 build-runtime 构建产物（先停业务服务，默认删运行时镜像+构建缓存；保留跨架构基础镜像；指定模块时仅停该模块服务、仅清该模块镜像与构建缓存）"
+    echo "  update          - 更新镜像并重启所有服务（交互可选拉取/本地重建）"
+    echo "  verify          - 验证所有服务是否启动成功"
+    echo "  check           - 检查 Docker 和 Docker Compose 安装状态"
+    echo "  profile         - 显示当前部署形态与服务范围"
+    echo "  site [子命令]   - 官方网站 SITE 独立部署（默认 install）"
+    echo "  menu            - 打开两层交互引导（部署 / 分析 / 官网）"
+    echo "  diagnose        - 进入【分析】子菜单"
+    echo "  analyze-logs    - 多模块日志合并分析（各模块约 500 行，带分割线）"
+    echo "  analyze-disk    - 项目关键目录磁盘占用分析"
+    echo "  help            - 显示此帮助信息"
+    echo ""
+    echo "SITE 子命令（./install_linux_kylin.sh site <子命令>）:"
+    echo "  install | start | stop | restart | status | logs | build | clean | update"
+    echo "  也可直接: cd SITE && ./install_linux.sh <子命令>"
+    echo "  默认端口: http://localhost:8090"
+    echo ""
+    echo "模块列表:"
+    for module in "${MODULES[@]}"; do
+        echo "  - ${MODULE_NAMES[$module]} ($module)"
+    done
+    echo ""
+    echo "注意："
+    echo "  - 本脚本专用于麒麟系统（ARM架构）"
+    echo "  - AI 和 VIDEO 模块将使用 install_linux_kylin.sh 脚本"
+    echo "  - 其他模块使用标准 install_linux.sh 脚本"
+    echo "  - 如需在 x86_64 架构上部署，请使用 install_linux.sh"
+    echo ""
+    echo "可选环境变量:"
+    echo "  EASYAIOT_DEPLOY_PROFILE      - 部署形态: edge(0) | mini(1) | standard(2) | full(3，默认 full)"
+    echo "  PARALLEL_MODULES=true|false  - 业务模块并行开关：start 默认并行；update 默认串行(可能含重建镜像)"
+    echo "  PARALLEL_BUILD=true          - build 时并行构建各模块（默认串行，防小内存并行 OOM）"
+    echo "  FORCE_NETWORK_RECREATE=true  - 启动时强制重建 easyaiot-network（宿主机 IP 变更后使用）"
+    echo "  HOST_IP=<ip>                 - 跳过自动探测，强制指定宿主机 IP"
+    echo "  SITE_PORT                    - 官网宿主机端口（默认 8090）"
+    echo "  EASYAIOT_RUNTIME_BUILD_ARCH  - build-runtime 目标架构: all(默认) | amd64 | arm64"
+    echo "  EASYAIOT_RUNTIME_BUILD_MODULE - build-runtime 目标模块: $(runtime_build_module_help)（默认 all=全部）"
+    echo ""
+}
+
+# ---------- 云边一体形态（由 install 规格选型触发）----------
+run_edge_integrated_install() {
+    local runtime_script="${PROJECT_ROOT}/RUNTIME/install_linux.sh"
+    if [ ! -f "$runtime_script" ]; then
+        print_error "未找到边缘算力安装脚本: ${runtime_script}"
+        return 1
+    fi
+    print_section "云边一体形态部署"
+    print_info "本机仅部署边缘算力；汇聚面接入中心平台（任务编排、预览与告警汇聚）"
+    export EASYAIOT_EDGE_MORPHOLOGY=integrated
+    if ! prompt_cloud_edge_center_config "${1:-}"; then
+        return 1
+    fi
+    bash "$runtime_script" integrated "${VIDEO_BASE_URL}"
+}
+
+# 「edge」快捷入口：等价于 EASYAIOT_DEPLOY_PROFILE=edge 的纯边缘一键安装（不再二次选型）
+# 云边一体请用交互 install 选 edge→integrated，或 edge-integrated / runtime
+run_edge_entry() {
+    print_info "快速安装：edge / standalone（纯边缘形态，本地闭环）"
+    export EASYAIOT_DEPLOY_PROFILE=edge
+    export EASYAIOT_EDGE_MORPHOLOGY=standalone
+    unset EASYAIOT_SKIP_PROFILE_PROMPT 2>/dev/null || true
+    install_linux
+}
+
+run_edge_profile_install() { run_edge_entry "$@"; }
+run_runtime_integrated() { run_edge_integrated_install "$@"; }
+
+
+# 官方网站 SITE：委托 SITE/install_linux.sh
+run_site_module() {
+    local site_cmd="${1:-install}"
+    local site_dir="${PROJECT_ROOT}/SITE"
+    local site_script="${site_dir}/install_linux.sh"
+
+    if [ ! -f "$site_script" ]; then
+        print_error "未找到官网模块脚本: ${site_script}"
+        return 1
+    fi
+    if [ ! -x "$site_script" ]; then
+        chmod +x "$site_script" || true
+    fi
+
+    case "$site_cmd" in
+        install|start|stop|restart|status|logs|build|clean|update|help|-h|--help)
+            print_section "SITE 官方网站（独立部署）"
+            print_info "执行: SITE/install_linux.sh ${site_cmd}"
+            (cd "$site_dir" && bash ./install_linux.sh "$site_cmd")
+            ;;
+        "")
+            print_section "SITE 官方网站（独立部署）"
+            print_info "执行: SITE/install_linux.sh install"
+            (cd "$site_dir" && bash ./install_linux.sh install)
+            ;;
+        *)
+            print_error "未知 SITE 子命令: ${site_cmd}"
+            echo "可用: install | start | stop | restart | status | logs | build | clean | update"
+            return 1
+            ;;
+    esac
+}
+
+# 主函数
+main() {
+    local cmd="${1:-}"
+
+    if [ -z "$cmd" ] || [ "$cmd" = "menu" ] || [ "$cmd" = "interactive" ]; then
+        if [ "${EASYAIOT_FROM_MENU:-}" != "1" ]; then
+            run_install_root_menu
+            return 0
+        fi
+        cmd="help"
+    fi
+
+    case "$cmd" in
+        install)
+            install_linux
+            ;;
+        start)
+            start_all
+            ;;
+        stop)
+            stop_all
+            ;;
+        restart)
+            restart_all
+            ;;
+        status)
+            status_all
+            ;;
+        logs)
+            view_logs "$2"
+            ;;
+        build)
+            build_all
+            ;;
+        build-runtime|images-build)
+            build_runtime_images "$@"
+            ;;
+        pull|images-pull)
+            pull_runtime_images
+            ;;
+        clean)
+            clean_all
+            ;;
+        clean-build-runtime|clean-runtime)
+            clean_build_runtime "$@"
+            ;;
+        update)
+            update_all
+            ;;
+        verify)
+            verify_all
+            ;;
+        check)
+            check_environment
+            ;;
+        profile)
+            ensure_deploy_profile
+            print_deploy_profile_summary
+            ;;
+        runtime|runtime-integrated|edge-integrated|cloud-edge)
+            run_edge_integrated_install "${2:-}"
+            ;;
+        edge|pure-edge|edge-standalone|runtime-standalone)
+            run_edge_entry
+            ;;
+        site|website|官网)
+            run_site_module "${2:-install}"
+            ;;
+        diagnose|diagnose-tools)
+            run_analyze_interactive_menu
+            ;;
+        analyze-logs|analyze-log|merge-logs)
+            invoke_analyze_merge_logs "${@:2}"
+            ;;
+        analyze-disk|analyze-disk-usage|disk-usage)
+            invoke_analyze_disk_usage "${@:2}"
+            ;;
+        help|--help|-h)
+            show_help
+            ;;
+        *)
+            print_error "未知命令: $1"
+            echo ""
+            show_help
+            exit 1
+            ;;
+    esac
+}
+
+# 运行主函数
+main "$@"
+
+# 脚本结束时记录日志文件路径
+if [ -n "$LOG_FILE" ] && [ -f "$LOG_FILE" ]; then
+    echo "" >> "$LOG_FILE"
+    echo "=========================================" >> "$LOG_FILE"
+    echo "脚本结束时间: $(date '+%Y-%m-%d %H:%M:%S')" >> "$LOG_FILE"
+    echo "=========================================" >> "$LOG_FILE"
+    echo ""
+    print_info "日志文件已保存到: $LOG_FILE"
+fi

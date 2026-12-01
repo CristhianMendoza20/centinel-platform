@@ -1,0 +1,269 @@
+# WEB 日志目录：不参与 diff（若误加入仓库可减少噪音）
+WEB/logs/** -diff
+WEB/docker-build-logs/** -diff
+
+# 构建缓存（项目根 .build-cache，运行时由 install_linux*.sh 填充）
+.build-cache/** -diff
+
+# gpustack 数据目录：不参与 diff
+.scripts/docker/gpustack_data/** -diff
+
+# dify 数据目录：不参与 diff
+.scripts/docker/dify_data/** -diff
+
+# milvus 数据与配置目录：不参与 diff
+.scripts/docker/milvus_config/** -diff
+.scripts/docker/milvus_data/** -diff
+
+# VSCode 容器配置与工作区：不参与 diff
+.scripts/docker/vscode_data/** -diff
+
+# FUXA 运行时数据目录：不参与 diff
+.scripts/docker/fuxa_data/** -diff
+
+# modbus demo 运行结果：不参与 diff
+.scripts/modbus-rtu-demo/results/** -diff
+.scripts/modbus-tcp-demo/results/** -diff
+
+# ZLMediaKit 运行时配置：不参与 diff
+.scripts/zlmediakit/conf/config.ini -diff
+
+# Docker Compose 离线二进制（体积大，按架构内置，不参与 diff）
+.scripts/docker-compose/** binary -diff
+
+# ── Linux 部署相关文本文件强制 LF ──
+# 这些文件在 Linux 上被执行 / 解析，带 \r(CRLF) 会出问题（即使在 Windows 上编辑提交也会被规范化为 LF）：
+#   *.sh           脚本：#!/bin/bash\r 会“无法执行：找不到需要的文件”；
+#                  其中 docker-entrypoint.sh 卷挂载进容器后带 \r 会导致容器启动失败
+#   Dockerfile*    RUN 指令里混入 \r 可能导致命令异常
+#   *.yaml/*.yml   docker-compose 等配置
+#   .dockerignore  "face_rec.onnx\r" 这类带 \r 的模式会匹配失效，导致排除规则失灵
+#   env.example    会被 install 脚本 cp 成 .env.docker，\r 会污染环境变量值（如 localhost\r）
+*.sh           text eol=lf
+Dockerfile     text eol=lf
+Dockerfile.*   text eol=lf
+*.yaml         text eol=lf
+*.yml          text eol=lf
+.dockerignore  text eol=lf
+*.dockerignore text eol=lf
+env.example    text eol=lf
+# COMPILE 打包用文本（Linux 安装/桌面/systemd；Windows 上编辑也强制 LF）
+*.desktop      text eol=lf
+*.service      text eol=lf
+*.spec         text eol=lf
+*.nsi          text eol=lf
+panel.env      text eol=lf
+panel.env.*    text eol=lf
+# IDEA 门户环境文件（install.sh 会 cp idea.env.example → idea.env；CRLF 会污染 TOKEN / OAuth 回调地址）
+idea.env       text eol=lf
+idea.env.*     text eol=lf
+# HARNESS 环境文件（install.sh 会 cp harness.env.example → harness.env；CRLF 会污染 API Key / trusted-host）
+harness.env       text eol=lf
+harness.env.*     text eol=lf
+# deb 维护脚本无扩展名，CRLF 会导致 dpkg 钩子失败
+COMPILE/platforms/ubuntu/deb/postinst  text eol=lf
+COMPILE/platforms/ubuntu/deb/postrm    text eol=lf
+COMPILE/platforms/ubuntu/deb/prerm     text eol=lf
+COMPILE/platforms/ubuntu/deb/control.in text eol=lf
+COMPILE/platforms/ubuntu/deb/copyright text eol=lf
+
+# ── 加固：以下文本文件也强制 LF（即使从 Windows 编辑/提交也规范化为 LF）──
+#   .env / .env.*  环境变量：CRLF 会给值末尾加 \r，污染密钥（如 STREAM_TICKET_SECRET 与 nginx 不一致致验签失败）、VITE_PROXY 等
+#   *.conf         nginx 等配置（如 WEB/conf/nginx.conf）
+#   *.py *.ts *.vue *.js  源码：避免整文件 diff 噪音与潜在 \r 问题
+# 注意：eol=lf 只管行尾，不管 BOM —— Windows 上请用「UTF-8 无 BOM」保存（文件含中文注释，勿用记事本）
+.env           text eol=lf
+.env.*         text eol=lf
+# install 脚本自动生成的架构配置（AI/VIDEO 等），不参与 diff
+**/.env.arch   -diff
+*.conf         text eol=lf
+*.py           text eol=lf
+*.ts           text eol=lf
+*.vue          text eol=lf
+*.js           text eol=lf
+# RUNTIME / C++ 源码与 CMake、任务 ini（Linux 构建/解析，强制 LF）
+*.c            text eol=lf
+*.cc           text eol=lf
+*.cpp          text eol=lf
+*.h            text eol=lf
+*.hpp          text eol=lf
+*.cmake        text eol=lf
+CMakeLists.txt text eol=lf
+*.ini          text eol=lf
+# Go 源码与模块定义（POST 等；Linux 构建，强制 LF）
+*.go           text eol=lf
+go.mod         text eol=lf
+go.sum         text eol=lf
+
+*.png binary
+*.jpg binary
+*.mp4 binary
+*.flv binary
+*.pt binary
+*.onnx binary
+*.bin binary
+
+# apt 离线 .deb（体积大，本地/download 产物，不参与 diff；COMPILE/dist 已单独忽略目录）
+*.deb binary -diff
+.offline-debs/** -diff
+
+# Sentinel Agent 离线 pip wheel（体积大，本地/export 下载，不参与 diff）
+SENTINEL/pip-wheels/** -diff
+SENTINEL/get-pip.py -diff
+
+# Sentinel Agent 运行时环境文件（强制 LF，避免 CRLF 污染 token）
+SENTINEL/agent.env text eol=lf
+
+# VIDEO 人脸特征模型（体积大，本地/install 下载，不参与 diff）
+VIDEO/face_rec.onnx binary -diff
+
+# VIDEO / AI 内置 YOLO 导出缓存（.pt→onnx，体积大；与 .gitignore 对齐）
+VIDEO/yolo*.onnx binary -diff
+VIDEO/yolov*.onnx binary -diff
+VIDEO/yolo*.names -diff
+VIDEO/yolov*.names -diff
+VIDEO/yolo*.names.json -diff
+VIDEO/yolov*.names.json -diff
+AI/yolo*.onnx binary -diff
+AI/yolov*.onnx binary -diff
+AI/yolo*.names -diff
+AI/yolov*.names -diff
+AI/yolo*.names.json -diff
+AI/yolov*.names.json -diff
+
+# AI 模型权重目录（体积大，ModelScope/本地下载，不参与 diff）
+AI/models/** -diff
+
+# RUNTIME 模型权重 / 离线包 / 构建与本地验证产物（体积大，不参与 diff；与 .gitignore 对齐）
+RUNTIME/models/** -diff
+RUNTIME/models/**/*.onnx binary -diff
+RUNTIME/models/**/*.pt binary -diff
+RUNTIME/models/**/*.engine binary -diff
+RUNTIME/models/**/*.names -diff
+RUNTIME/models/**/*.names.json -diff
+RUNTIME/.bundle-runtime/** -diff
+RUNTIME/.bundle-runtime/**/*.tar.gz binary -diff
+RUNTIME/.local-install/** binary -diff
+RUNTIME/build-edgehub/** -diff
+RUNTIME/build-edgehub/**/EDGE_HUB binary -diff
+RUNTIME/build-host/** -diff
+# 本机媒体根目录（录像/告警图等，体积大；与 .gitignore 对齐）
+.runtime-media/** binary -diff
+# VIDEO 离线 ffmpeg 运行时打包产物（体积大，不参与 diff；与 .gitignore 对齐）
+VIDEO/.bundle-ffmpeg/** -diff
+VIDEO/.bundle-ffmpeg/**/*.tar.gz binary -diff
+VIDEO/.bundle-ffmpeg/**/*.tar.xz binary -diff
+VIDEO/.bundle-ffmpeg/**/*.zip binary -diff
+# VIDEO 离线 pip wheels 缓存（体积大，不参与 diff；与 .gitignore 对齐）
+VIDEO/.bundle-wheels/** -diff
+VIDEO/.bundle-wheels/**/*.whl binary -diff
+# VIDEO 临时上传文件（运行时生成，不参与 diff；与 .gitignore 对齐）
+VIDEO/temp_uploads/** -diff
+RUNTIME/build/** -diff
+RUNTIME/build-mqtt/** -diff
+RUNTIME/build-linux/** -diff
+RUNTIME/.atomic-test/** -diff
+RUNTIME/.atomic-verify/** -diff
+RUNTIME/.test-hwaccel/** -diff
+RUNTIME/.test-yolo-link/** -diff
+RUNTIME/.test-*/** -diff
+
+# WEB 构建产物与预构建前端缓存（runtime_image.sh 提取，体积大，不参与 diff）
+WEB/dist/** -diff
+WEB/dist-prebuilt/** -diff
+WEB/dist-prebuilt-edge/** -diff
+WEB/dist-prebuilt-full/** -diff
+WEB/dist-prebuilt-mini/** -diff
+WEB/dist-prebuilt-standard/** -diff
+
+# APP 构建产物、依赖与 pnpm 缓存：不参与 diff
+APP/node_modules/** -diff
+APP/dist/** -diff
+APP/.pnpm-store/** -diff
+
+# SITE 构建产物、依赖与 pnpm 缓存：不参与 diff
+SITE/node_modules/** -diff
+SITE/dist/** -diff
+SITE/dist-prebuilt/** -diff
+SITE/.pnpm-store/** -diff
+
+# IDE / 包管理器缓存 / 测试缓存：不参与 diff
+.vscode/** -diff
+# IDEA 工作区模板的 VS Code 配置需要参与 diff（覆盖上面的 .vscode/** -diff）
+IDEA/workspace-template/.vscode/** text eol=lf
+.pnpm-store/** -diff
+**/.pytest_cache/** -diff
+
+.image/ binary
+
+# TRANSFORM 运行时数据与离线构建产物：不参与 diff
+TRANSFORM/data/** -diff
+TRANSFORM/dist/** -diff
+
+# POST 本地构建产物 / vendor：不参与 diff（与 .gitignore 对齐，防误加入仓库）
+POST/bin/** -diff
+POST/out/** binary -diff
+POST/vendor/** -diff
+# POST 契约 schema / 示例 JSON（Linux 解析，强制 LF）
+POST/schemas/** text eol=lf
+POST/examples/**/*.json text eol=lf
+
+# RTC 运行时数据与 vendor 源码：不参与 diff（vendor 含嵌套 .git，体积大）
+RTC/data/** -diff
+RTC/vendor/go2rtc/** -diff
+
+# COMPILE 产物 / 构建缓存：不参与 diff（体积大；与 .gitignore 对齐，防误加入仓库）
+COMPILE/dist/** -diff
+COMPILE/dist/**/*.deb binary -diff
+COMPILE/dist/**/*.rpm binary -diff
+COMPILE/dist/**/*.exe binary -diff
+COMPILE/dist/**/*.dmg binary -diff
+COMPILE/dist/**/*.zip binary -diff
+COMPILE/dist/**/easyaiot-panel binary -diff
+COMPILE/work/** -diff
+COMPILE/.venv-build/** -diff
+COMPILE/.venv-build-*/** -diff
+COMPILE/.panel-version -diff
+
+# IDEA 运行时数据 / 虚拟环境（工作区全仓 clone 与 git-reference 体积大；与 .gitignore 对齐，防误加入仓库）
+IDEA/.data/** -diff
+IDEA/.venv/** -diff
+IDEA/workspaces/** -diff
+IDEA/logs/** -diff
+
+# HARNESS 运行时数据（dsh-home / Sidecar 状态；与 .gitignore 对齐，防误加入仓库）
+HARNESS/.data/** -diff
+
+# ── ANDROID / IOS / HARMONYOS 移动端工程 ──
+# 打包成品与构建产物（体积大；与 .gitignore 对齐，防误加入仓库）
+*.apk binary -diff
+*.ipa binary -diff
+*.hap binary -diff
+# 内置 SDK 依赖（.aar 为 zip 归档，随仓库分发）与签名文件（demo 库，make-apk.sh 依赖）
+*.aar binary
+*.jks binary
+ANDROID/.gradle/** -diff
+ANDROID/**/build/** -diff
+IOS/build/** -diff
+IOS/DerivedData/** -diff
+IOS/**/xcuserdata/** -diff
+IOS/EasyAIoT/www/** -diff
+HARMONYOS/.hvigor/** -diff
+HARMONYOS/**/build/** -diff
+HARMONYOS/**/oh_modules/** -diff
+HARMONYOS/entry/src/main/resources/rawfile/www/** -diff
+
+# 移动端源码与工程配置（构建/解析敏感，强制 LF；.bat 供 Windows 使用，强制 CRLF）
+gradlew                 text eol=lf
+hvigorw                 text eol=lf
+*.gradle                text eol=lf
+*.pbxproj               text eol=lf
+*.plist                 text eol=lf
+*.json5                 text eol=lf
+*.ets                   text eol=lf
+HARMONYOS/**/*.json     text eol=lf
+ANDROID/*.properties    text eol=lf
+ANDROID/**/*.xml        text eol=lf
+ANDROID/**/*.pro        text eol=lf
+ANDROID/*.bat           text eol=crlf
+HARMONYOS/*.bat         text eol=crlf

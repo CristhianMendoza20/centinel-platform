@@ -1,0 +1,1 @@
+import{_ as o}from"./ConfigDetail.vue_vue_type_script_setup_true_lang-086567d6.js";import"./index-18338cd3.js";import"./index-5b70d59f.js";import"./index-7758597a.js";import"./responsiveObserve-342403f2.js";import"./get-366ddc21.js";import"./Data-dd8dfb48.js";import"./index-baadbaa6.js";import"./useDescription-20254afd.js";export{o as default};

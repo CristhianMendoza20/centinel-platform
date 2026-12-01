@@ -1,0 +1,1 @@
+.node-cards__grid[data-v-8a345c53]{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.node-cards__pager[data-v-8a345c53]{display:flex;justify-content:flex-end;margin-top:12px}.node-cards__empty[data-v-8a345c53]{padding:48px 0}@media (max-width:900px){.node-cards__grid[data-v-8a345c53]{grid-template-columns:minmax(0,1fr)}}

@@ -1,0 +1,1 @@
+import{bf as e}from"./index-5b70d59f.js";function o(i){return e.get({url:"/flow/process-definition/page",params:i})}function n(){return e.get({url:"/flow/process-definition/simple-list"})}export{o as a,n as g};

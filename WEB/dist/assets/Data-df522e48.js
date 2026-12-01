@@ -1,0 +1,1 @@
+const e=()=>[{field:"name",label:"Nombre del Modelo",component:"Input",componentProps:{placeholder:"Ingrese nombre del modelo"}},{field:"version",label:"Versión del Modelo",component:"Input",componentProps:{placeholder:"Ingrese versión del modelo"}}];export{e as getFormConfig};

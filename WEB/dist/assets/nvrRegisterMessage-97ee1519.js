@@ -1,0 +1,1 @@
+function i(r,n="未枚举到可登记Canal"){const e=String(r.msg||"").trim();if(!e)return n;const t=e.indexOf("（");return t>0?e.slice(t+1).replace(/）$/,"")||e:(e.includes("枚举Error")||e.includes("锁定")||e.includes("401"),e)}function s(r){return r.stats?.registered??r.camera_count??0}export{i as f,s as n};

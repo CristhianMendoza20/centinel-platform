@@ -1,0 +1,1 @@
+import{f7 as t}from"./index-5b70d59f.js";import{b as n}from"./message-e6c9327c.js";const o=t("userMessage",{state:()=>({unreadCount:0}),getters:{getUnreadCount(e){return e.unreadCount}},actions:{async updateUnreadCount(){const e=await n();this.unreadCount=e}}});export{o as u};

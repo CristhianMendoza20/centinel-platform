@@ -1,0 +1,1 @@
+import{_ as t}from"./index.vue_vue_type_script_setup_true_name_MsgTemplateList_lang-d5959026.js";import{d as n,o,h as a,n as s}from"./index-5b70d59f.js";const d=n({__name:"index",setup(r){const e=[{title:"URL",dataIndex:"url"},{title:"方法",dataIndex:"method"}];return(c,_)=>(o(),a("div",null,[s(t,{pushType:"http",columns:e})]))}});export{d as _};

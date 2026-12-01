@@ -1,0 +1,1 @@
+import{_ as t}from"./index.vue_vue_type_script_setup_true_name_MsgTemplateList_lang-d5959026.js";import{d as n,o,h as s,n as a}from"./index-5b70d59f.js";const d=n({__name:"index",setup(c){const e=[{title:"短信模板ID",dataIndex:"templateId"}];return(m,r)=>(o(),s("div",null,[a(t,{pushType:"sms",columns:e})]))}});export{d as _};

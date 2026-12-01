@@ -1,0 +1,1620 @@
+/* ==========================================================================
+   CENTINEL.LAT OFFICIAL DESIGN SYSTEM & THEME (COMPLETE COVERAGE)
+   Extracted from https://centinel.lat/
+   ========================================================================== */
+
+:root,
+html,
+html[data-theme='light'],
+html[data-theme='dark'] {
+  color-scheme: dark !important;
+  --bg: #020d18;
+  --bg-elevated: #031525;
+  --panel: #031b2b;
+  --panel-2: #06253a;
+  --cyan: #00e5e7;
+  --cyan-hover: #39f6f8;
+  --cyan-2: #0bc8e9;
+  --green-live: #00e5b6;
+  --danger: #ed4055;
+  --warning: #ffb020;
+  --text: #f7fbff;
+  --muted: #c8d7df;
+  --muted-2: #8eb4c5;
+  --line: rgba(0, 220, 244, 0.34);
+  --line-subtle: rgba(20, 81, 106, 0.55);
+  --card-gradient: linear-gradient(145deg, rgba(0, 39, 59, 0.88), rgba(0, 17, 31, 0.95));
+  --card-hover-shadow: 0 14px 36px rgba(0, 229, 231, 0.16);
+  /* Framework CSS variables override */
+  --component-background: #031626 !important;
+  --text-color: #f7fbff !important;
+  --text-color-secondary: #9cb9ca !important;
+  --border-color: rgba(0, 220, 244, 0.28) !important;
+  --border-color-base: rgba(0, 220, 244, 0.28) !important;
+  --ant-primary-color: #00e5e7 !important;
+  --ant-primary-color-hover: #39f6f8 !important;
+  --ant-primary-color-active: #0bc8e9 !important;
+  font-family: 'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif !important;
+}
+
+html,
+body,
+#app {
+  background-color: #020d18 !important;
+  background-image:
+    radial-gradient(circle at 12% 16%, rgba(0, 229, 231, 0.08) 0%, transparent 38%),
+    radial-gradient(circle at 88% 84%, rgba(11, 200, 233, 0.07) 0%, transparent 42%),
+    linear-gradient(180deg, #020d18 0%, #031322 100%) !important;
+  color: #f7fbff !important;
+  font-family: 'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif !important;
+  letter-spacing: -0.012em;
+}
+
+/* ======================== KEYFRAME ANIMATIONS ======================== */
+@keyframes centinelReveal {
+  0% {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes centinelLiveDot {
+  0%, 100% {
+    box-shadow: 0 0 6px #00e5b6, 0 0 12px rgba(0, 229, 182, 0.45);
+  }
+  50% {
+    box-shadow: 0 0 12px #00e5b6, 0 0 22px rgba(0, 229, 182, 0.85);
+  }
+}
+
+/* ======================== CORE LAYOUT, HEADER, SIDEBAR & TABS ======================== */
+html body .ant-layout,
+html body .ant-layout-content,
+html body .xingyuv-default-layout,
+html body .xingyuv-default-layout-main,
+html body .xingyuv-default-layout-out,
+html body .xingyuv-layout-content,
+html body .xingyuv-page-wrapper,
+html body .xingyuv-page-wrapper-content,
+html body .xingyuv-page-wrapper-content-bg,
+html body .vben-layout,
+html body .vben-layout-content,
+html body .vben-page-wrapper,
+html body .bg-white,
+html body .train-wrapper,
+html body .train-wrapper .train-tab,
+html body .train-wrapper .train-tab .ant-tabs,
+html body .camera-container,
+html body .camera-container .camera-tab,
+html body .camera-container .camera-tab .ant-tabs,
+html body .alert-page,
+html body .alert-tab,
+html body .alert-tab .ant-tabs,
+html body .face-manage-page,
+html body .plate-manage-page,
+html body .device-wrapper,
+html body .device-wrapper .device-tab .ant-tabs,
+html body .ops-surface,
+html body .ops-surface-body,
+html body .ops-surface-head,
+html body .model-card-list-wrapper,
+html body .dataset-card-list-wrapper,
+html body .device-card-list-wrapper,
+html body .asset-card-list-wrapper,
+html body .deploy-card-list-wrapper,
+html body .panel-card-list-wrapper,
+html body .project-card-list-wrapper,
+html body .rulechain-card-list-wrapper,
+html body .template-card-list-wrapper,
+html body .ota-card-list-wrapper {
+  background-color: transparent !important;
+  background: transparent !important;
+  color: #f7fbff !important;
+}
+
+/* Top Application Header */
+html body .ant-layout-header,
+html body .xingyuv-layout-header,
+html body .xingyuv-layout-multiple-header,
+html body .vben-layout-header {
+  background: rgba(2, 13, 24, 0.92) !important;
+  backdrop-filter: blur(18px) !important;
+  border-bottom: 1px solid rgba(0, 229, 231, 0.22) !important;
+  color: #f7fbff !important;
+}
+
+/* Left Navigation Sider */
+html body .ant-layout-sider,
+html body .xingyuv-layout-sider,
+html body .xingyuv-layout-mix-sider,
+html body .xingyuv-layout-mix-sider-module,
+html body .xingyuv-menu,
+html body .ant-menu,
+html body .ant-menu-dark,
+html body .ant-menu-light {
+  background: linear-gradient(180deg, #020e1b 0%, #031829 100%) !important;
+  border-right: 1px solid rgba(0, 229, 231, 0.18) !important;
+  color: #c8d7df !important;
+}
+
+html body .ant-menu-item,
+html body .ant-menu-submenu-title,
+html body .xingyuv-layout-mix-sider-module__item {
+  color: #c8d7df !important;
+  border-radius: 10px !important;
+  transition: all 0.22s ease !important;
+}
+
+html body .ant-menu-item:hover,
+html body .ant-menu-submenu-title:hover,
+html body .xingyuv-layout-mix-sider-module__item:hover {
+  color: #00e5e7 !important;
+  background: rgba(0, 229, 231, 0.12) !important;
+}
+
+html body .ant-menu-item-selected,
+html body .xingyuv-layout-mix-sider-module__item--active {
+  background: linear-gradient(90deg, rgba(0, 229, 231, 0.22) 0%, rgba(11, 200, 233, 0.06) 100%) !important;
+  color: #00e5e7 !important;
+  font-weight: 700 !important;
+  box-shadow: inset 3px 0 0 #00e5e7, 0 4px 16px rgba(0, 229, 231, 0.14) !important;
+}
+
+html body .xingyuv-layout-mix-sider-module__item--active::before {
+  background-color: #00e5e7 !important;
+}
+
+/* Top Multiple Tabs Bar (.xingyuv-multiple-tabs) */
+html body .xingyuv-multiple-tabs {
+  background: rgba(2, 14, 26, 0.94) !important;
+  border-bottom: 1px solid rgba(0, 229, 231, 0.2) !important;
+  height: 36px !important;
+  line-height: 36px !important;
+  padding: 3px 10px !important;
+}
+
+html body .xingyuv-multiple-tabs .ant-tabs.ant-tabs-card .ant-tabs-nav {
+  background: transparent !important;
+  height: 30px !important;
+  margin: 0 !important;
+}
+
+html body .xingyuv-multiple-tabs .ant-tabs.ant-tabs-card .ant-tabs-nav .ant-tabs-tab {
+  background: rgba(6, 32, 51, 0.78) !important;
+  border: 1px solid rgba(20, 81, 106, 0.75) !important;
+  border-radius: 8px !important;
+  color: #c8d7df !important;
+  margin-right: 6px !important;
+  padding: 0 12px !important;
+  height: 28px !important;
+  line-height: 28px !important;
+  transition: all 0.2s ease !important;
+  -webkit-mask: none !important;
+  mask: none !important;
+}
+
+html body .xingyuv-multiple-tabs .ant-tabs.ant-tabs-card .ant-tabs-nav .ant-tabs-tab:hover {
+  border-color: #00e5e7 !important;
+  color: #00e5e7 !important;
+}
+
+html body .xingyuv-multiple-tabs .ant-tabs.ant-tabs-card .ant-tabs-nav .ant-tabs-tab-active {
+  background: linear-gradient(135deg, rgba(0, 229, 231, 0.22), rgba(11, 200, 233, 0.12)) !important;
+  border: 1px solid #00e5e7 !important;
+  box-shadow: 0 0 14px rgba(0, 229, 231, 0.26) !important;
+}
+
+html body .xingyuv-multiple-tabs .ant-tabs.ant-tabs-card .ant-tabs-nav .ant-tabs-tab-active .ant-tabs-tab-btn,
+html body .xingyuv-multiple-tabs .ant-tabs.ant-tabs-card .ant-tabs-nav .ant-tabs-tab-active span {
+  color: #00e5e7 !important;
+  font-weight: 700 !important;
+}
+
+html body .xingyuv-multiple-tabs-content__extra-quick,
+html body .xingyuv-multiple-tabs-content__extra-redo,
+html body .xingyuv-multiple-tabs-content__extra-fold {
+  color: #c8d7df !important;
+  border-left: 1px solid rgba(0, 220, 244, 0.2) !important;
+}
+
+/* ======================== INNER PAGE TABS (Modelos de IA / Entrenamiento / Inferencia) ======================== */
+html body .ant-tabs-nav {
+  background: rgba(3, 22, 38, 0.72) !important;
+  border-bottom: 1px solid rgba(0, 220, 244, 0.22) !important;
+  margin-bottom: 0 !important;
+}
+
+html body .ant-tabs-top > .ant-tabs-nav::before {
+  border-bottom: 1px solid rgba(0, 220, 244, 0.22) !important;
+}
+
+html body .ant-tabs-tab {
+  color: #a9c5d4 !important;
+  font-weight: 600 !important;
+  font-size: 14.5px !important;
+  padding: 12px 4px !important;
+  transition: color 0.2s ease !important;
+}
+
+html body .ant-tabs-tab:hover {
+  color: #00e5e7 !important;
+}
+
+html body .ant-tabs-tab.ant-tabs-tab-active .ant-tabs-tab-btn {
+  color: #00e5e7 !important;
+  font-weight: 800 !important;
+  text-shadow: 0 0 14px rgba(0, 229, 231, 0.45) !important;
+}
+
+html body .ant-tabs-ink-bar {
+  background: #00e5e7 !important;
+  height: 3px !important;
+  border-radius: 3px !important;
+  box-shadow: 0 0 12px #00e5e7 !important;
+}
+
+/* ======================== AI WORKBENCH (Inferencia y Pruebas) — ZERO WHITE PATCHES ======================== */
+html body .model-workbench {
+  background: transparent !important;
+  color: #f7fbff !important;
+}
+
+html body .model-workbench .main-content {
+  background: transparent !important;
+  gap: 14px !important;
+  padding: 14px !important;
+}
+
+html body .model-workbench .left-panel {
+  background: linear-gradient(160deg, rgba(3, 27, 43, 0.94), rgba(2, 13, 24, 0.98)) !important;
+  border: 1px solid rgba(0, 220, 244, 0.34) !important;
+  border-radius: 15px !important;
+  box-shadow: 0 16px 42px rgba(0, 5, 12, 0.45) !important;
+  overflow: hidden !important;
+}
+
+html body .model-workbench .left-panel-body {
+  background: transparent !important;
+}
+
+html body .model-workbench .config-section {
+  background: transparent !important;
+  border-bottom: 1px solid rgba(0, 220, 244, 0.16) !important;
+}
+
+html body .model-workbench .config-section--footer {
+  background: rgba(2, 16, 28, 0.96) !important;
+  border-top: 1px solid rgba(0, 220, 244, 0.28) !important;
+  border-bottom: none !important;
+}
+
+html body .model-workbench .section-title,
+html body .model-workbench .section-title span {
+  color: #f7fbff !important;
+  font-weight: 700 !important;
+}
+
+html body .model-workbench .section-title .icon {
+  color: #00e5e7 !important;
+}
+
+html body .model-workbench .panel-toggle {
+  background: #042136 !important;
+  border: 1.5px solid #00e5e7 !important;
+  color: #00e5e7 !important;
+  box-shadow: 0 0 16px rgba(0, 229, 231, 0.35) !important;
+}
+
+html body .model-workbench .panel-toggle:hover {
+  background: #00e5e7 !important;
+  color: #00131c !important;
+}
+
+html body .model-workbench .video-area {
+  background: transparent !important;
+  padding: 0 !important;
+}
+
+html body .model-workbench .video-area .video-container {
+  background: transparent !important;
+  padding: 0 !important;
+  gap: 14px !important;
+}
+
+html body .model-workbench .video-area .video-wrapper {
+  background: linear-gradient(145deg, rgba(0, 35, 54, 0.86), rgba(0, 16, 29, 0.94)) !important;
+  backdrop-filter: blur(12px) !important;
+  border: 1px solid rgba(0, 220, 244, 0.36) !important;
+  border-radius: 15px !important;
+  box-shadow: 0 18px 46px rgba(0, 5, 12, 0.45) !important;
+  transition: border-color 0.25s ease, box-shadow 0.25s ease !important;
+  animation: centinelReveal 0.34s ease-out both;
+}
+
+html body .model-workbench .video-area .video-wrapper:hover {
+  border-color: #00e5e7 !important;
+  box-shadow: 0 14px 36px rgba(0, 229, 231, 0.16) !important;
+}
+
+html body .model-workbench .video-area .video-wrapper .video-title {
+  background: rgba(5, 31, 49, 0.85) !important;
+  border-bottom: 1px solid rgba(0, 220, 244, 0.24) !important;
+  color: #00e5e7 !important;
+  font-weight: 800 !important;
+  font-size: 14.5px !important;
+  letter-spacing: -0.02em !important;
+}
+
+html body .model-workbench .video-area .video-wrapper .video-content {
+  background:
+    repeating-linear-gradient(90deg, transparent 0 44px, rgba(0, 229, 231, 0.028) 45px 46px),
+    repeating-linear-gradient(0deg, transparent 0 44px, rgba(0, 229, 231, 0.028) 45px 46px),
+    rgba(2, 14, 25, 0.72) !important;
+  color: #c8d7df !important;
+}
+
+html body .model-workbench .placeholder-text,
+html body .model-workbench .empty-placeholder {
+  color: #8eb4c5 !important;
+}
+
+html body .model-workbench .placeholder-icon,
+html body .model-workbench .empty-placeholder .anticon {
+  color: rgba(0, 229, 231, 0.45) !important;
+}
+
+/* ======================== ALL GLASS CARDS (Models, Cameras, Tasks, Alerts, Faces) ======================== */
+html body .ant-card,
+html body .model-card,
+html body .camera-card-list-wrapper .camera-item,
+html body .camera-card-list-wrapper .product-item,
+html body .algorithm-task-card-list-wrapper .task-item,
+html body .train-task-card-list-wrapper .task-item,
+html body .stream-forward-card-list-wrapper .task-item,
+html body .alert-card-list-wrapper .alert-item,
+html body .playback-card-list-wrapper .playback-item,
+html body .face-library-card-list-wrapper .library-item,
+html body .plate-library-card-list-wrapper .library-item,
+html body .device-card-list-wrapper .device-item,
+html body .dataset-card,
+html body .xingyuv-basic-table-form-container,
+html body .ant-table-wrapper,
+html body .tg-panel,
+html body .tg-map,
+html body .tg-console,
+html body .camera-bar,
+html body .camera-chip {
+  background: linear-gradient(145deg, rgba(0, 39, 59, 0.88), rgba(0, 17, 31, 0.95)) !important;
+  backdrop-filter: blur(12px) !important;
+  border: 1px solid rgba(0, 220, 244, 0.34) !important;
+  border-radius: 15px !important;
+  color: #f7fbff !important;
+  box-shadow: 0 14px 38px rgba(0, 5, 12, 0.38) !important;
+  transition: transform 0.24s ease, border-color 0.24s ease, box-shadow 0.24s ease !important;
+  animation: centinelReveal 0.32s ease-out both;
+}
+
+html body .ant-card:hover,
+html body .model-card:hover,
+html body .camera-card-list-wrapper .camera-item:hover,
+html body .algorithm-task-card-list-wrapper .task-item:hover,
+html body .train-task-card-list-wrapper .task-item:hover,
+html body .stream-forward-card-list-wrapper .task-item:hover,
+html body .alert-card-list-wrapper .alert-item:hover,
+html body .face-library-card-list-wrapper .library-item:hover,
+html body .plate-library-card-list-wrapper .library-item:hover {
+  border-color: #00e5e7 !important;
+  transform: translateY(-3px) !important;
+  box-shadow: 0 14px 34px rgba(0, 229, 231, 0.18) !important;
+}
+
+html body .ant-card-head,
+html body .card-header {
+  background: rgba(5, 31, 49, 0.78) !important;
+  border-bottom: 1px solid rgba(0, 220, 244, 0.22) !important;
+  color: #ffffff !important;
+  font-weight: 700 !important;
+}
+
+html body .ant-card-body {
+  background: transparent !important;
+  color: #f7fbff !important;
+}
+
+html body .ant-card-actions {
+  background: rgba(2, 16, 28, 0.72) !important;
+  border-top: 1px solid rgba(0, 220, 244, 0.2) !important;
+}
+
+html body .ant-card-actions > li {
+  color: #c8d7df !important;
+  border-inline-end-color: rgba(0, 220, 244, 0.16) !important;
+}
+
+html body .ant-card-actions > li:hover {
+  color: #00e5e7 !important;
+}
+
+html body .ant-card-meta-title,
+html body h1, html body h2, html body h3, html body h4,
+html body .title,
+html body .card-title {
+  color: #ffffff !important;
+  font-weight: 700 !important;
+}
+
+html body .ant-card-meta-description,
+html body .desc,
+html body .sub-title {
+  color: #b4cedc !important;
+}
+
+/* ======================== BUTTONS (centinel.lat .button-primary / .button-outline) ======================== */
+html body .ant-btn-primary,
+html body .btn-primary {
+  background: #00e5e7 !important;
+  border: 1px solid #00e5e7 !important;
+  color: #00131c !important;
+  font-weight: 800 !important;
+  border-radius: 10px !important;
+  box-shadow: 0 0 22px rgba(0, 229, 231, 0.34) !important;
+  transition: transform 0.2s ease, box-shadow 0.2s ease, background 0.2s ease !important;
+}
+
+html body .ant-btn-primary:hover:not(:disabled),
+html body .btn-primary:hover:not(:disabled) {
+  background: #4af8f6 !important;
+  border-color: #4af8f6 !important;
+  color: #00131c !important;
+  transform: translateY(-2px) !important;
+  box-shadow: 0 8px 28px rgba(0, 229, 231, 0.55) !important;
+}
+
+html body .ant-btn-primary:disabled,
+html body .btn-primary:disabled {
+  background: rgba(0, 229, 231, 0.28) !important;
+  border-color: rgba(0, 229, 231, 0.35) !important;
+  color: rgba(247, 251, 255, 0.55) !important;
+  box-shadow: none !important;
+  opacity: 0.7 !important;
+}
+
+html body .ant-btn-primary:not(:disabled) span,
+html body .ant-btn-primary:not(:disabled) .anticon,
+html body .btn-primary:not(:disabled) span,
+html body .btn-primary:not(:disabled) .anticon {
+  color: #00131c !important;
+  font-weight: 800 !important;
+}
+
+html body .ant-btn-default,
+html body .btn-white {
+  background: rgba(5, 31, 49, 0.84) !important;
+  border: 1.5px solid rgba(0, 229, 231, 0.52) !important;
+  color: #f7fbff !important;
+  font-weight: 600 !important;
+  border-radius: 10px !important;
+  transition: all 0.2s ease !important;
+}
+
+html body .ant-btn-default:hover:not(:disabled),
+html body .btn-white:hover:not(:disabled) {
+  background: rgba(0, 229, 231, 0.16) !important;
+  border-color: #00e5e7 !important;
+  color: #ffffff !important;
+  transform: translateY(-2px) !important;
+  box-shadow: 0 6px 20px rgba(0, 229, 231, 0.22) !important;
+}
+
+html body .ant-btn-dangerous,
+html body .ant-btn-primary.ant-btn-dangerous {
+  background: rgba(237, 64, 85, 0.18) !important;
+  border-color: #ed4055 !important;
+  color: #ff6b7d !important;
+  box-shadow: 0 0 18px rgba(237, 64, 85, 0.24) !important;
+}
+
+html body .ant-btn-dangerous span,
+html body .ant-btn-dangerous .anticon {
+  color: #ff6b7d !important;
+}
+
+/* ======================== INPUTS, SELECTS, DROPDOWNS ======================== */
+html body .ant-input,
+html body .ant-input-affix-wrapper,
+html body .ant-input-number,
+html body .ant-input-number-input,
+html body .ant-select:not(.ant-select-customize-input) .ant-select-selector,
+html body .ant-picker,
+html body .select-field,
+html body .input-field,
+html body .file-upload-label,
+html body textarea.ant-input {
+  background: #062134 !important;
+  border: 1px solid #16607d !important;
+  border-radius: 10px !important;
+  color: #f7fbff !important;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease !important;
+}
+
+html body .ant-input:hover,
+html body .ant-input-affix-wrapper:hover,
+html body .ant-input-number:hover,
+html body .ant-select:not(.ant-select-disabled):hover .ant-select-selector,
+html body .select-field:hover,
+html body .file-upload-label:hover {
+  border-color: #00e5e7 !important;
+}
+
+html body .ant-input:focus,
+html body .ant-input-affix-wrapper-focused,
+html body .ant-input-number-focused,
+html body .ant-select-focused .ant-select-selector,
+html body .select-field:focus {
+  border-color: #00e5e7 !important;
+  box-shadow: 0 0 0 2px rgba(0, 229, 231, 0.22), 0 0 16px rgba(0, 229, 231, 0.24) !important;
+}
+
+html body .ant-input::placeholder,
+html body .ant-select-selection-placeholder,
+html body .ant-select-arrow {
+  color: #8eb4c5 !important;
+}
+
+html body .ant-form-item-label > label {
+  color: #c8d7df !important;
+  font-weight: 600 !important;
+}
+
+html body .ant-select-dropdown,
+html body .ant-dropdown-menu,
+html body .ant-popover-inner,
+html body .ant-tooltip-inner {
+  background: #041d2e !important;
+  border: 1px solid rgba(0, 220, 244, 0.36) !important;
+  border-radius: 12px !important;
+  color: #f7fbff !important;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.65) !important;
+}
+
+html body .ant-select-item {
+  color: #c8d7df !important;
+}
+
+html body .ant-select-item-option-active:not(.ant-select-item-option-disabled) {
+  background: rgba(0, 229, 231, 0.14) !important;
+  color: #ffffff !important;
+}
+
+html body .ant-select-item-option-selected:not(.ant-select-item-option-disabled) {
+  background: rgba(0, 229, 231, 0.24) !important;
+  color: #00e5e7 !important;
+  font-weight: 700 !important;
+}
+
+html body .ant-switch-checked {
+  background-color: #00e5e7 !important;
+  box-shadow: 0 0 12px rgba(0, 229, 231, 0.45) !important;
+}
+
+html body .ant-switch-checked .ant-switch-inner {
+  color: #00131c !important;
+  font-weight: 700 !important;
+}
+
+/* ======================== DRAWERS, MODALS, TABLES, TAGS ======================== */
+html body .ant-drawer-content,
+html body .ant-modal-content {
+  background: linear-gradient(155deg, #031b2b 0%, #020d18 100%) !important;
+  border: 1px solid rgba(0, 220, 244, 0.36) !important;
+  color: #f7fbff !important;
+}
+
+html body .ant-drawer-header,
+html body .ant-modal-header {
+  background: rgba(4, 29, 46, 0.92) !important;
+  border-bottom: 1px solid rgba(0, 220, 244, 0.24) !important;
+}
+
+html body .ant-drawer-title,
+html body .ant-modal-title {
+  color: #00e5e7 !important;
+  font-weight: 800 !important;
+}
+
+html body .ant-drawer-footer,
+html body .ant-modal-footer {
+  background: rgba(2, 15, 26, 0.94) !important;
+  border-top: 1px solid rgba(0, 220, 244, 0.22) !important;
+}
+
+html body .ant-table {
+  background: transparent !important;
+  color: #f7fbff !important;
+}
+
+html body .ant-table-thead > tr > th {
+  background: rgba(6, 37, 58, 0.88) !important;
+  color: #00e5e7 !important;
+  font-weight: 700 !important;
+  border-bottom: 1px solid rgba(0, 220, 244, 0.28) !important;
+}
+
+html body .ant-table-tbody > tr > td {
+  background: transparent !important;
+  border-bottom: 1px solid rgba(20, 81, 106, 0.45) !important;
+  color: #f7fbff !important;
+}
+
+html body .ant-table-tbody > tr:hover > td {
+  background: rgba(0, 229, 231, 0.08) !important;
+}
+
+html body .ant-tag-blue,
+html body .ant-tag-processing {
+  background: rgba(0, 229, 231, 0.14) !important;
+  border-color: rgba(0, 229, 231, 0.55) !important;
+  color: #00e5e7 !important;
+  border-radius: 6px !important;
+}
+
+html body .ant-tag-success,
+html body .ant-tag-green {
+  background: rgba(0, 229, 182, 0.14) !important;
+  border-color: rgba(0, 229, 182, 0.55) !important;
+  color: #00e5b6 !important;
+}
+
+html body .ant-empty-description {
+  color: #8eb4c5 !important;
+}
+
+/* ==========================================================================
+   DASHBOARD / LIVE MONITOR (/dashboard/index) — CENTINEL.LAT STRUCTURE & STYLE
+   ========================================================================== */
+
+html body .monitor-dashboard {
+  background-color: #020d18 !important;
+  background-image:
+    radial-gradient(circle at 18% 12%, rgba(0, 229, 231, 0.14) 0%, transparent 40%),
+    radial-gradient(circle at 82% 88%, rgba(11, 200, 233, 0.12) 0%, transparent 45%),
+    linear-gradient(180deg, rgba(2, 13, 24, 0.88) 0%, rgba(3, 18, 32, 0.94) 100%),
+    url('/assets/centinel-hero-bg.webp') !important;
+  background-size: cover !important;
+  background-position: center center !important;
+  font-family: 'Manrope', -apple-system, BlinkMacSystemFont, sans-serif !important;
+  color: #f7fbff !important;
+}
+
+html body .monitor-dashboard > .monitor-header {
+  height: 76px !important;
+  padding: 0 28px !important;
+  background: rgba(2, 13, 24, 0.85) !important;
+  backdrop-filter: blur(18px) !important;
+  border-bottom: 1px solid rgba(0, 229, 231, 0.28) !important;
+  box-shadow: 0 10px 36px rgba(0, 5, 12, 0.55) !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  z-index: 20 !important;
+}
+
+html body .monitor-dashboard > .monitor-header::before,
+html body .monitor-dashboard > .monitor-header::after {
+  display: none !important;
+}
+
+html body .monitor-dashboard .header-left {
+  display: flex !important;
+  align-items: center !important;
+  gap: 16px !important;
+  flex: 0 1 auto !important;
+}
+
+html body .centinel-brand-link {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 10px !important;
+  text-decoration: none !important;
+  transition: transform 0.22s ease !important;
+}
+
+html body .centinel-brand-symbol {
+  width: 44px !important;
+  height: 44px !important;
+  object-fit: contain !important;
+  filter: drop-shadow(0 0 12px rgba(0, 229, 231, 0.45));
+}
+
+html body .centinel-brand-wordmark {
+  width: 175px !important;
+  height: 42px !important;
+  display: block !important;
+  overflow: hidden !important;
+}
+
+html body .centinel-brand-wordmark img {
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover !important;
+  object-position: center !important;
+}
+
+html body .centinel-live-pill {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 7px !important;
+  padding: 4px 11px !important;
+  border-radius: 999px !important;
+  background: rgba(0, 229, 182, 0.12) !important;
+  border: 1px solid rgba(0, 229, 182, 0.48) !important;
+  color: #00e5b6 !important;
+  font-size: 11px !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.06em !important;
+}
+
+html body .centinel-live-dot {
+  width: 7px !important;
+  height: 7px !important;
+  border-radius: 50% !important;
+  background: #00e5b6 !important;
+  animation: centinelLiveDot 1.8s infinite ease-in-out !important;
+}
+
+html body .monitor-dashboard .date-time {
+  font-size: 13px !important;
+  color: #c8d7df !important;
+  font-weight: 600 !important;
+  text-shadow: none !important;
+  padding-left: 10px !important;
+  border-left: 1px solid rgba(0, 220, 244, 0.25) !important;
+}
+
+html body .centinel-top-nav {
+  display: flex !important;
+  align-items: center !important;
+  gap: 32px !important;
+}
+
+html body .centinel-nav-link {
+  position: relative !important;
+  color: #c8d7df !important;
+  font-size: 14.5px !important;
+  font-weight: 600 !important;
+  cursor: pointer !important;
+  padding: 6px 2px !important;
+  transition: color 0.2s ease !important;
+  text-decoration: none !important;
+}
+
+html body .centinel-nav-link::after {
+  content: '' !important;
+  position: absolute !important;
+  left: 0 !important;
+  right: 0 !important;
+  bottom: -4px !important;
+  height: 2px !important;
+  background: #00e5e7 !important;
+  box-shadow: 0 0 10px #00e5e7 !important;
+  transform: scaleX(0) !important;
+  transform-origin: left center !important;
+  transition: transform 0.22s ease !important;
+}
+
+html body .centinel-nav-link:hover,
+html body .centinel-nav-link.active {
+  color: #00e5e7 !important;
+}
+
+html body .centinel-nav-link:hover::after,
+html body .centinel-nav-link.active::after {
+  transform: scaleX(1) !important;
+}
+
+html body .monitor-dashboard .user-role.centinel-cta-btn {
+  background: #00e5e7 !important;
+  color: #00131c !important;
+  border: 1px solid #00e5e7 !important;
+  border-radius: 11px !important;
+  padding: 9px 22px !important;
+  font-size: 14px !important;
+  font-weight: 800 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  box-shadow: 0 0 24px rgba(0, 229, 231, 0.35) !important;
+  transition: transform 0.2s ease, box-shadow 0.2s ease, background 0.2s ease !important;
+}
+
+html body .monitor-dashboard .user-role.centinel-cta-btn:hover {
+  background: #4af8f6 !important;
+  border-color: #4af8f6 !important;
+  color: #00131c !important;
+  transform: translateY(-2px) !important;
+  box-shadow: 0 10px 30px rgba(0, 229, 231, 0.55) !important;
+}
+
+html body .monitor-dashboard > .monitor-content {
+  padding: 14px 20px 18px !important;
+  gap: 18px !important;
+  margin-top: 0 !important;
+}
+
+html body .monitor-sidebar .sidebar-section,
+html body .video-monitor,
+html body .alarm-panel {
+  background: linear-gradient(145deg, rgba(0, 35, 54, 0.86), rgba(0, 16, 29, 0.94)) !important;
+  backdrop-filter: blur(14px) !important;
+  border: 1px solid rgba(0, 220, 244, 0.34) !important;
+  border-radius: 16px !important;
+  box-shadow: 0 18px 48px rgba(0, 5, 12, 0.45) !important;
+  animation: centinelReveal 0.38s ease-out both !important;
+}
+
+html body .monitor-sidebar .sidebar-section::before,
+html body .monitor-sidebar .sidebar-section::after,
+html body .video-monitor::before,
+html body .video-monitor::after,
+html body .alarm-panel::before,
+html body .alarm-panel::after,
+html body .boxfoot {
+  display: none !important;
+}
+
+html body .monitor-sidebar .section-header,
+html body .video-monitor > .monitor-header,
+html body .alarm-panel .panel-header,
+html body .alert-record-header {
+  background: rgba(5, 29, 46, 0.82) !important;
+  border-bottom: 1px solid rgba(0, 220, 244, 0.24) !important;
+  border-radius: 15px 15px 0 0 !important;
+}
+
+html body .monitor-sidebar .stat-card {
+  background: linear-gradient(145deg, rgba(6, 39, 60, 0.88), rgba(3, 21, 35, 0.94)) !important;
+  border: 1px solid rgba(20, 110, 140, 0.55) !important;
+  border-radius: 13px !important;
+  transition: transform 0.24s ease, border-color 0.24s ease, box-shadow 0.24s ease !important;
+}
+
+html body .monitor-sidebar .stat-card:hover {
+  border-color: #00e5e7 !important;
+  transform: translateY(-3px) !important;
+  box-shadow: 0 10px 26px rgba(0, 229, 231, 0.18) !important;
+}
+
+html body .monitor-sidebar .stat-value {
+  color: #ffffff !important;
+  font-weight: 800 !important;
+  text-shadow: 0 0 14px rgba(0, 229, 231, 0.35) !important;
+}
+
+html body .video-monitor .split-btn.active {
+  background: #00e5e7 !important;
+  color: #00131c !important;
+  font-weight: 800 !important;
+  box-shadow: 0 0 16px rgba(0, 229, 231, 0.45) !important;
+}
+
+html body .video-monitor .video-container {
+  background:
+    repeating-linear-gradient(90deg, transparent 0 42px, rgba(0, 229, 231, 0.03) 43px 44px),
+    repeating-linear-gradient(0deg, transparent 0 42px, rgba(0, 229, 231, 0.03) 43px 44px),
+    linear-gradient(135deg, #062133 0%, #093550 52%, #031523 100%) !important;
+  border: 1px solid rgba(23, 102, 130, 0.72) !important;
+  border-radius: 12px !important;
+}
+
+html body .video-monitor .video-active-indicator {
+  border: 2px solid #00e5e7 !important;
+  border-radius: 12px !important;
+  box-shadow: 0 0 22px rgba(0, 229, 231, 0.35), inset 0 0 18px rgba(0, 229, 231, 0.15) !important;
+}
+
+html body .video-monitor .video-label {
+  background: rgba(0, 21, 33, 0.85) !important;
+  border: 1px solid rgba(0, 229, 231, 0.45) !important;
+  color: #00e5e7 !important;
+  font-weight: 700 !important;
+  border-radius: 6px !important;
+}
+
+html body .alarm-panel .count-number {
+  color: #00e5e7 !important;
+  font-weight: 800 !important;
+}
+
+/* Custom Scrollbar */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: #020d18;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #14516a;
+  border-radius: 6px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #00e5e7;
+}
+
+
+/* ==========================================================================
+   DETAILED COMPONENT REFINEMENTS (Cards, Search Bars, Badges, Overlays, FAB)
+   ========================================================================== */
+
+/* Search Filter Bar & List Containers */
+html body .search-bar {
+  background: linear-gradient(145deg, rgba(4, 29, 46, 0.82), rgba(2, 16, 28, 0.9)) !important;
+  backdrop-filter: blur(12px) !important;
+  border: 1px solid rgba(0, 220, 244, 0.28) !important;
+  border-radius: 14px !important;
+  margin: 12px 16px 8px !important;
+  padding: 14px 18px 2px !important;
+  box-shadow: 0 10px 28px rgba(0, 5, 12, 0.32) !important;
+}
+
+html body .list-panel {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  padding: 4px 16px 20px !important;
+}
+
+html body .list-header {
+  background: transparent !important;
+  border-bottom: 1px solid rgba(0, 220, 244, 0.2) !important;
+  padding: 8px 4px 12px !important;
+  margin-bottom: 8px !important;
+}
+
+html body .list-title {
+  color: #ffffff !important;
+  font-size: 17px !important;
+  font-weight: 800 !important;
+  letter-spacing: -0.025em !important;
+}
+
+html body .ant-list-header {
+  border-bottom: none !important;
+  padding: 0 !important;
+}
+
+/* Model Cards — Cover, Zoom Hover, Overlay Buttons, AI Badge & Typography */
+html body .model-card {
+  background: linear-gradient(155deg, rgba(4, 33, 52, 0.92), rgba(2, 15, 27, 0.97)) !important;
+  border: 1px solid rgba(0, 220, 244, 0.32) !important;
+  border-radius: 15px !important;
+  overflow: hidden !important;
+}
+
+html body .model-card:hover {
+  border-color: #00e5e7 !important;
+  transform: translateY(-4px) !important;
+  box-shadow: 0 16px 38px rgba(0, 229, 231, 0.2) !important;
+}
+
+html body .model-card-cover,
+html body .model-card-cover-inner,
+html body .dataset-card-cover,
+html body .asset-card-cover,
+html body .plate-card-cover {
+  background: #031321 !important;
+  border-bottom: 1px solid rgba(0, 220, 244, 0.2) !important;
+}
+
+html body .model-card-image {
+  transition: transform 0.35s ease !important;
+}
+
+html body .model-card:hover .model-card-image {
+  transform: scale(1.04) !important;
+}
+
+html body .model-card-overlay {
+  background: rgba(2, 13, 24, 0.68) !important;
+  backdrop-filter: blur(4px) !important;
+}
+
+html body .overlay-btn {
+  background: rgba(4, 29, 46, 0.94) !important;
+  border: 1.5px solid #00e5e7 !important;
+  color: #00e5e7 !important;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45) !important;
+  transition: all 0.2s ease !important;
+}
+
+html body .overlay-btn:hover {
+  background: #00e5e7 !important;
+  color: #00131c !important;
+  transform: translateY(-2px) scale(1.06) !important;
+  box-shadow: 0 0 18px rgba(0, 229, 231, 0.6) !important;
+}
+
+html body .overlay-btn--danger {
+  border-color: #ed4055 !important;
+  color: #ff6b7d !important;
+}
+
+html body .overlay-btn--danger:hover {
+  background: #ed4055 !important;
+  border-color: #ed4055 !important;
+  color: #ffffff !important;
+  box-shadow: 0 0 18px rgba(237, 64, 85, 0.6) !important;
+}
+
+html body .model-card-badge {
+  background: transparent !important;
+  box-shadow: none !important;
+  filter: drop-shadow(0 4px 12px rgba(0, 229, 231, 0.35)) !important;
+}
+
+html body .model-card-body {
+  background: transparent !important;
+  padding: 14px 16px 16px !important;
+}
+
+html body .model-card-title {
+  color: #ffffff !important;
+  font-size: 15px !important;
+  font-weight: 800 !important;
+  letter-spacing: -0.02em !important;
+  margin-bottom: 6px !important;
+}
+
+html body .model-card-title:hover {
+  color: #00e5e7 !important;
+}
+
+html body .model-card-desc {
+  color: #c2dae6 !important;
+  font-size: 12.5px !important;
+  line-height: 1.45 !important;
+  margin-bottom: 8px !important;
+}
+
+html body .model-card-meta {
+  color: #00e5e7 !important;
+  font-size: 12px !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.01em !important;
+}
+
+html body .model-card-version-ribbon {
+  background: rgba(0, 229, 231, 0.9) !important;
+  color: #00131c !important;
+  font-weight: 800 !important;
+}
+
+/* Pagination */
+html body .ant-pagination-item,
+html body .ant-pagination-prev .ant-pagination-item-link,
+html body .ant-pagination-next .ant-pagination-item-link {
+  background: #062134 !important;
+  border: 1px solid rgba(0, 220, 244, 0.35) !important;
+  color: #c8d7df !important;
+  border-radius: 8px !important;
+}
+
+html body .ant-pagination-item a {
+  color: #c8d7df !important;
+}
+
+html body .ant-pagination-item-active {
+  background: #00e5e7 !important;
+  border-color: #00e5e7 !important;
+  box-shadow: 0 0 14px rgba(0, 229, 231, 0.45) !important;
+}
+
+html body .ant-pagination-item-active a {
+  color: #00131c !important;
+  font-weight: 800 !important;
+}
+
+html body .ant-pagination-total-text {
+  color: #9cb9ca !important;
+}
+
+/* Floating Assistant Button (Bottom-Right) — Raised above Modal/Drawer Save buttons */
+html body .assistant-edge,
+html body .assistant-fab,
+html body [class*='assistant-trigger'],
+html body [class*='assistant-btn'] {
+  background: linear-gradient(145deg, #05263b, #02121f) !important;
+  border: 1.5px solid #00e5e7 !important;
+  color: #00e5e7 !important;
+  box-shadow: 0 8px 26px rgba(0, 229, 231, 0.32) !important;
+  bottom: 84px !important;
+  right: 18px !important;
+}
+
+/* Ensure Form Labels Never Truncate awkwardly and stay crisp */
+html body .ant-form-item-label > label {
+  color: #d6ebf5 !important;
+  font-weight: 600 !important;
+}
+
+/* ==========================================================================
+   ALARM SOUND TOGGLE & PULSING INTRUSION BANNER (/dashboard/index)
+   ========================================================================== */
+html body .centinel-sound-btn {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  padding: 8px 14px !important;
+  border-radius: 10px !important;
+  background: rgba(0, 229, 182, 0.14) !important;
+  border: 1px solid rgba(0, 229, 182, 0.58) !important;
+  color: #00e5b6 !important;
+  font-family: 'Manrope', sans-serif !important;
+  font-size: 13px !important;
+  font-weight: 700 !important;
+  cursor: pointer !important;
+  transition: all 0.2s ease !important;
+  white-space: nowrap !important;
+}
+
+html body .centinel-sound-btn:hover {
+  background: rgba(0, 229, 182, 0.24) !important;
+  box-shadow: 0 0 18px rgba(0, 229, 182, 0.35) !important;
+  transform: translateY(-1px) !important;
+}
+
+html body .centinel-sound-btn.is-muted {
+  background: rgba(237, 64, 85, 0.14) !important;
+  border-color: rgba(237, 64, 85, 0.55) !important;
+  color: #ff6b7d !important;
+}
+
+html body .centinel-sound-btn.is-muted:hover {
+  background: rgba(237, 64, 85, 0.24) !important;
+  box-shadow: 0 0 18px rgba(237, 64, 85, 0.35) !important;
+}
+
+@keyframes centinelIntrusionPulse {
+  0%, 100% {
+    box-shadow: 0 14px 44px rgba(237, 64, 85, 0.52), 0 0 0 0 rgba(237, 64, 85, 0.65);
+    border-color: #ff576b;
+  }
+  50% {
+    box-shadow: 0 18px 54px rgba(237, 64, 85, 0.85), 0 0 0 10px rgba(237, 64, 85, 0);
+    border-color: #ff99a5;
+  }
+}
+
+html body .centinel-intrusion-banner {
+  position: fixed !important;
+  top: 86px !important;
+  left: 50% !important;
+  transform: translateX(-50%) !important;
+  z-index: 99999 !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 16px !important;
+  min-width: 460px !important;
+  max-width: 92vw !important;
+  padding: 14px 20px !important;
+  border-radius: 16px !important;
+  background: linear-gradient(135deg, rgba(110, 12, 28, 0.96), rgba(45, 7, 16, 0.98)) !important;
+  border: 2px solid #ff576b !important;
+  backdrop-filter: blur(16px) !important;
+  color: #ffffff !important;
+  font-family: 'Manrope', sans-serif !important;
+  animation: centinelIntrusionPulse 1.3s infinite ease-in-out !important;
+}
+
+html body .centinel-intrusion-icon {
+  font-size: 28px !important;
+  line-height: 1 !important;
+  flex-shrink: 0 !important;
+}
+
+html body .centinel-intrusion-body {
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+}
+
+html body .centinel-intrusion-title {
+  font-size: 16px !important;
+  font-weight: 800 !important;
+  color: #ffffff !important;
+  letter-spacing: -0.01em !important;
+  margin-bottom: 4px !important;
+}
+
+html body .centinel-intrusion-meta {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  gap: 12px !important;
+  font-size: 13px !important;
+  color: #ffd0d6 !important;
+  font-weight: 600 !important;
+}
+
+html body .centinel-intrusion-muted-tag {
+  color: #ffb3bc !important;
+  font-weight: 700 !important;
+}
+
+html body .centinel-intrusion-ack-btn {
+  flex-shrink: 0 !important;
+  padding: 9px 16px !important;
+  border-radius: 10px !important;
+  background: #ffffff !important;
+  color: #7c0b1d !important;
+  border: none !important;
+  font-family: 'Manrope', sans-serif !important;
+  font-size: 13px !important;
+  font-weight: 800 !important;
+  cursor: pointer !important;
+  transition: transform 0.18s ease, background 0.18s ease !important;
+}
+
+html body .centinel-intrusion-ack-btn:hover {
+  background: #ffe3e7 !important;
+  transform: scale(1.03) !important;
+}
+
+/* ==========================================================================
+   GLOBAL CONFIGURATION REDESIGN — CENTINEL.LAT TOTAL DARK GLASS SYSTEM
+   (Tabs, Camera Map, Device Lists, Modals, Drawers, Checkboxes, Cards, Trees)
+   ========================================================================== */
+
+/* Top Configuration Tabs Bar */
+html body .ant-tabs-top > .ant-tabs-nav,
+html body .ant-tabs-bottom > .ant-tabs-nav {
+  background: linear-gradient(180deg, rgba(4, 27, 45, 0.92), rgba(2, 15, 27, 0.96)) !important;
+  border-bottom: 1px solid rgba(0, 220, 244, 0.24) !important;
+  padding: 0 16px !important;
+  margin-bottom: 0 !important;
+}
+
+html body .ant-tabs-top > .ant-tabs-nav::before {
+  border-bottom: 1px solid rgba(0, 220, 244, 0.2) !important;
+}
+
+html body .ant-tabs-tab {
+  color: #9ec4d6 !important;
+  font-weight: 600 !important;
+  font-size: 13.5px !important;
+  padding: 12px 14px !important;
+  margin: 0 4px !important;
+  border-radius: 10px 10px 0 0 !important;
+  transition: color 0.2s ease, background 0.2s ease !important;
+}
+
+html body .ant-tabs-tab:hover {
+  color: #ffffff !important;
+  background: rgba(0, 229, 231, 0.08) !important;
+}
+
+html body .ant-tabs-tab.ant-tabs-tab-active .ant-tabs-tab-btn {
+  color: #00e5e7 !important;
+  font-weight: 800 !important;
+  text-shadow: 0 0 12px rgba(0, 229, 231, 0.45) !important;
+}
+
+html body .ant-tabs-ink-bar {
+  background: linear-gradient(90deg, #00e5e7, #00e5b6) !important;
+  height: 3px !important;
+  border-radius: 3px 3px 0 0 !important;
+  box-shadow: 0 0 12px rgba(0, 229, 231, 0.65) !important;
+}
+
+/* Camera Map & Device Map Panels (Eliminate all light/white remnants) */
+html body .camera-map-panel__layout,
+html body .device-map-panel__layout {
+  background: #020d18 !important;
+}
+
+html body .camera-map-panel__sider,
+html body .device-map-panel__sider {
+  background: linear-gradient(165deg, rgba(4, 29, 46, 0.96), rgba(2, 13, 24, 0.98)) !important;
+  border-right: 1px solid rgba(0, 220, 244, 0.26) !important;
+}
+
+html body .camera-map-panel__sider-head,
+html body .device-map-panel__sider-head {
+  background: linear-gradient(180deg, rgba(6, 39, 60, 0.92) 0%, rgba(4, 27, 45, 0.96) 100%) !important;
+  border-bottom: 1px solid rgba(0, 220, 244, 0.22) !important;
+}
+
+html body .camera-map-panel__sider-name,
+html body .device-map-panel__sider-name {
+  color: #ffffff !important;
+  font-weight: 800 !important;
+}
+
+html body .camera-map-panel__sider-desc,
+html body .device-map-panel__sider-desc {
+  color: #9ec4d6 !important;
+}
+
+html body .camera-map-panel__stat,
+html body .device-map-panel__stat {
+  background: rgba(6, 35, 56, 0.85) !important;
+  border: 1px solid rgba(0, 220, 244, 0.24) !important;
+  color: #c2dae6 !important;
+  border-radius: 10px !important;
+}
+
+html body .camera-map-panel__stat strong,
+html body .device-map-panel__stat strong {
+  color: #ffffff !important;
+  font-weight: 800 !important;
+}
+
+html body .camera-map-panel__stat:hover,
+html body .device-map-panel__stat:hover {
+  background: rgba(0, 229, 231, 0.12) !important;
+  border-color: rgba(0, 229, 231, 0.58) !important;
+}
+
+html body .camera-map-panel__stat.is-active,
+html body .device-map-panel__stat.is-active {
+  background: rgba(0, 229, 231, 0.16) !important;
+  border-color: #00e5e7 !important;
+  color: #00e5e7 !important;
+  box-shadow: 0 0 16px rgba(0, 229, 231, 0.22) !important;
+}
+
+html body .camera-map-panel__stat.is-active strong,
+html body .device-map-panel__stat.is-active strong {
+  color: #00e5e7 !important;
+}
+
+html body .camera-map-panel__stat.is-pending.is-active,
+html body .device-map-panel__stat.is-pending.is-active {
+  background: rgba(245, 158, 11, 0.16) !important;
+  border-color: #fbbf24 !important;
+  color: #fbbf24 !important;
+}
+
+html body .camera-map-panel__stat.is-pending.is-active strong,
+html body .device-map-panel__stat.is-pending.is-active strong {
+  color: #fbbf24 !important;
+}
+
+html body .camera-map-panel__sider-foot,
+html body .device-map-panel__sider-foot {
+  background: rgba(3, 21, 35, 0.96) !important;
+  border-top: 1px solid rgba(0, 220, 244, 0.22) !important;
+  color: #9ec4d6 !important;
+}
+
+html body .camera-map-panel__content,
+html body .device-map-panel__content {
+  background: #020d18 !important;
+}
+
+html body .camera-map-panel__item,
+html body .device-map-panel__item {
+  background: rgba(5, 31, 49, 0.85) !important;
+  border: 1px solid rgba(0, 220, 244, 0.22) !important;
+}
+
+html body .camera-map-panel__item:hover,
+html body .device-map-panel__item:hover {
+  background: rgba(0, 229, 231, 0.1) !important;
+  border-color: #00e5e7 !important;
+}
+
+/* Map Legend, Toolbar, Scale & Coordinates Overlay */
+html body .device-monitor-map .map-legend,
+html body .device-monitor-map .legend-card,
+html body [class*='map-legend'],
+html body [class*='map-toolbar'],
+html body [class*='map-cursor'] {
+  background: rgba(3, 22, 37, 0.92) !important;
+  border: 1px solid rgba(0, 220, 244, 0.34) !important;
+  color: #e6f4fa !important;
+  backdrop-filter: blur(12px) !important;
+  border-radius: 12px !important;
+}
+
+html body .device-monitor-map,
+html body .device-monitor-map span,
+html body .device-monitor-map label,
+html body [class*='map-legend'] *,
+html body [class*='map-toolbar'] * {
+  color: #e6f4fa;
+}
+
+/* Checkboxes, Radios, Segmented, Tags, Descriptions, Cards, Trees, Collapse */
+html body .ant-checkbox-wrapper,
+html body .ant-radio-wrapper {
+  color: #d6ebf5 !important;
+}
+
+html body .ant-checkbox-inner,
+html body .ant-radio-inner {
+  background-color: #062134 !important;
+  border-color: rgba(0, 220, 244, 0.5) !important;
+}
+
+html body .ant-checkbox-checked .ant-checkbox-inner {
+  background-color: #00e5e7 !important;
+  border-color: #00e5e7 !important;
+}
+
+html body .ant-checkbox-checked .ant-checkbox-inner::after {
+  border-color: #00131c !important;
+}
+
+html body .ant-radio-checked .ant-radio-inner {
+  border-color: #00e5e7 !important;
+}
+
+html body .ant-radio-inner::after {
+  background-color: #00e5e7 !important;
+}
+
+html body .ant-card {
+  background: linear-gradient(155deg, rgba(4, 31, 49, 0.92), rgba(2, 14, 26, 0.96)) !important;
+  border: 1px solid rgba(0, 220, 244, 0.28) !important;
+  border-radius: 14px !important;
+  color: #f7fbff !important;
+}
+
+html body .ant-card-head {
+  background: rgba(5, 29, 46, 0.72) !important;
+  border-bottom: 1px solid rgba(0, 220, 244, 0.22) !important;
+  color: #ffffff !important;
+  font-weight: 700 !important;
+}
+
+html body .ant-descriptions-view,
+html body .ant-descriptions-bordered .ant-descriptions-view {
+  background: rgba(3, 21, 35, 0.85) !important;
+  border-color: rgba(0, 220, 244, 0.24) !important;
+}
+
+html body .ant-descriptions-item-label {
+  background: rgba(6, 35, 56, 0.9) !important;
+  color: #9ec4d6 !important;
+  border-color: rgba(0, 220, 244, 0.2) !important;
+}
+
+html body .ant-descriptions-item-content {
+  background: rgba(3, 21, 35, 0.72) !important;
+  color: #f7fbff !important;
+  border-color: rgba(0, 220, 244, 0.2) !important;
+}
+
+html body .ant-collapse {
+  background: rgba(4, 27, 45, 0.88) !important;
+  border-color: rgba(0, 220, 244, 0.24) !important;
+  border-radius: 12px !important;
+}
+
+html body .ant-collapse > .ant-collapse-item {
+  border-bottom-color: rgba(0, 220, 244, 0.2) !important;
+}
+
+html body .ant-collapse-header {
+  color: #f7fbff !important;
+  font-weight: 700 !important;
+}
+
+html body .ant-collapse-content {
+  background: rgba(2, 15, 27, 0.9) !important;
+  border-top-color: rgba(0, 220, 244, 0.2) !important;
+  color: #d6ebf5 !important;
+}
+
+html body .ant-tree {
+  background: transparent !important;
+  color: #d6ebf5 !important;
+}
+
+html body .ant-tree .ant-tree-node-content-wrapper:hover {
+  background: rgba(0, 229, 231, 0.12) !important;
+}
+
+html body .ant-tree .ant-tree-node-content-wrapper.ant-tree-node-selected {
+  background: rgba(0, 229, 231, 0.22) !important;
+  color: #00e5e7 !important;
+}
+
+html body .ant-tag {
+  background: rgba(6, 39, 60, 0.85) !important;
+  border-color: rgba(0, 220, 244, 0.35) !important;
+  color: #d6ebf5 !important;
+  border-radius: 6px !important;
+}
+
+html body .ant-tag-red,
+html body .ant-tag-error {
+  background: rgba(237, 64, 85, 0.16) !important;
+  border-color: rgba(237, 64, 85, 0.55) !important;
+  color: #ff6b7d !important;
+}
+
+html body .ant-tag-orange,
+html body .ant-tag-warning,
+html body .ant-tag-gold {
+  background: rgba(245, 158, 11, 0.16) !important;
+  border-color: rgba(245, 158, 11, 0.55) !important;
+  color: #fbbf24 !important;
+}
+
+html body .ant-segmented {
+  background: #041b2d !important;
+  border: 1px solid rgba(0, 220, 244, 0.26) !important;
+  color: #9ec4d6 !important;
+}
+
+html body .ant-segmented-item-selected {
+  background: #00e5e7 !important;
+  color: #00131c !important;
+  font-weight: 800 !important;
+}
+
+html body .ant-alert-info {
+  background: rgba(0, 229, 231, 0.1) !important;
+  border-color: rgba(0, 229, 231, 0.4) !important;
+}
+
+html body .ant-alert-warning {
+  background: rgba(245, 158, 11, 0.12) !important;
+  border-color: rgba(245, 158, 11, 0.45) !important;
+}
+
+html body .ant-alert-error {
+  background: rgba(237, 64, 85, 0.14) !important;
+  border-color: rgba(237, 64, 85, 0.5) !important;
+}
+
+html body .ant-alert-success {
+  background: rgba(0, 229, 182, 0.12) !important;
+  border-color: rgba(0, 229, 182, 0.45) !important;
+}
+
+html body .ant-alert-message,
+html body .ant-alert-description {
+  color: #e6f4fa !important;
+}
+
+html body .ant-upload.ant-upload-drag {
+  background: rgba(4, 29, 46, 0.72) !important;
+  border: 1.5px dashed rgba(0, 229, 231, 0.45) !important;
+  border-radius: 12px !important;
+}
+
+html body .ant-upload.ant-upload-drag:hover {
+  border-color: #00e5e7 !important;
+  background: rgba(0, 229, 231, 0.08) !important;
+}
+
+html body .ant-upload-text,
+html body .ant-upload-hint {
+  color: #c2dae6 !important;
+}
+
+html body .ant-statistic-title {
+  color: #9ec4d6 !important;
+}
+
+html body .ant-statistic-content {
+  color: #ffffff !important;
+  font-weight: 800 !important;
+}
+
+html body .ant-divider {
+  border-top-color: rgba(0, 220, 244, 0.22) !important;
+}
+
+html body .ant-divider-inner-text {
+  color: #00e5e7 !important;
+  font-weight: 700 !important;
+}

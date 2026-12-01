@@ -1,0 +1,1 @@
+const e={items_per_page:" / pág",jump_to:"Ir a",jump_to_confirm:"OK",page:"Pág",prev_page:"Anterior",next_page:"Siguiente",prev_5:"-5 págs",next_5:"+5 págs",prev_3:"-3 págs",next_3:"+3 págs"};export{e as P};

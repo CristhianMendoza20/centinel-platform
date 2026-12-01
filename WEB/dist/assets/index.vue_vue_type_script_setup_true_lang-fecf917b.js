@@ -1,0 +1,1 @@
+import{_ as t}from"./index.vue_vue_type_script_setup_true_name_MsgTemplateList_lang-d5959026.js";import{d as n,o,h as a,n as s}from"./index-5b70d59f.js";const p=n({__name:"index",setup(c){const e=[{title:"Título",dataIndex:"title"},{title:"Contenido",dataIndex:"content"}];return(r,_)=>(o(),a("div",null,[s(t,{pushType:"feishu",columns:e})]))}});export{p as _};

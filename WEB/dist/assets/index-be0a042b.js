@@ -1,0 +1,1 @@
+import{I as r}from"./index-2ba7e994.js";import{d as s,o as t,h as a,n,k as o,s as c}from"./index-5b70d59f.js";const i=s({__name:"index",setup(l){const e=c("http://localhost:48080/druid/index.html");return(m,d)=>(t(),a("div",null,[n(o(r),{src:e.value},null,8,["src"])]))}});export{i as default};

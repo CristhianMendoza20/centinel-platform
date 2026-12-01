@@ -1,0 +1,1 @@
+const o="1.0.0",a=/^(\d+)\.(\d+)\.(\d+)/;function s(r){const n=String(r??"").trim();return n&&n.replace(/^[vV]/,"").trim()||o}function m(r){const t=s(r).match(a);if(!t)return o;const e=Number(t[1]),i=Number(t[2]),c=Number(t[3]);return`${e}.${i}.${c+1}`}function u(r){const n=String(r??"").trim();return n?/^[vV]/.test(n)?n:`v${n}`:""}export{u as f,m as i,s as n};

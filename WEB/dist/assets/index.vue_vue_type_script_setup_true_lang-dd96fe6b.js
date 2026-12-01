@@ -1,0 +1,1 @@
+import t from"./index-a30cbe37.js";import{d as n,o,h as a,n as s}from"./index-5b70d59f.js";const m=n({__name:"index",setup(p){const e=[{title:"通知方式",dataIndex:"radioType"},{title:"Tipo de Mensaje",dataIndex:"dingMsgType"}];return(r,d)=>(o(),a("div",null,[s(t,{pushType:"ding",columns:e})]))}});export{m as _};

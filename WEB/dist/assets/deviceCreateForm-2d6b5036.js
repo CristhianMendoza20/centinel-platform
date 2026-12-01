@@ -1,0 +1,1 @@
+const _=110,s=1080,C=480,t=560,E={span:12},o={span:24},I={span:24,class:"device-create-col-line"},a={style:{width:"100%"}},D={labelWidth:110,baseColProps:E,rowProps:{gutter:16},showActionButtonGroup:!1,compact:!0};export{s as D,_ as a,C as b,t as c,a as d,D as e,I as f,E as g,o as h};

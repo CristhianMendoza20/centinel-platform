@@ -1,0 +1,1 @@
+const a=new Set(["easyaiot_demo_telemetry","easyaiot_demo_alert","easyaiot_demo_bridge","easyaiot_demo_vision"]),n=new Set(["Dispositivo遥测采集链路","Alarma分级推送链路","工控协议桥接链路","视觉质检联动链路"]);function o(e){if(!e)return!1;const t=String(e.id??"").trim();if(t&&a.has(t))return!0;const i=String(e.label||e.name||"").trim();return!!i&&n.has(i)}export{o as i};

@@ -1,0 +1,1 @@
+import{bf as e}from"./index-5b70d59f.js";function o(r){return e.get({url:"/flow/alert-record/page",params:r})}function g(r){return e.post({url:"/flow/alert-record/trigger",data:r})}export{o as g,g as t};

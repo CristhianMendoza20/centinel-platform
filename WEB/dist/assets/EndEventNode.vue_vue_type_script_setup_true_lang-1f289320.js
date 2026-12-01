@@ -1,0 +1,1 @@
+import{d,o as s,h as a,i as e}from"./index-5b70d59f.js";const l={class:"fpd-end"},p=d({name:"FlowEndEventNode",__name:"EndEventNode",setup(o){return(t,n)=>(s(),a("div",l,[...n[0]||(n[0]=[e("div",{class:"fpd-handler fpd-handler--readonly"},null,-1),e("div",{class:"fpd-end__circle"},null,-1),e("span",{class:"fpd-end__label"},"流程结束",-1)])]))}});export{p as _};

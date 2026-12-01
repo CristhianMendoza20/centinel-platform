@@ -1,0 +1,1 @@
+import t from"./index-a30cbe37.js";import{d as n,o,h as a,n as r}from"./index-5b70d59f.js";const l=n({__name:"index",setup(s){const e=[{title:"请求方法",dataIndex:"method"},{title:"URL",dataIndex:"url"}];return(p,c)=>(o(),a("div",null,[r(t,{pushType:"http",columns:e})]))}});export{l as _};

@@ -1,0 +1,1 @@
+function t(){return[{title:"视频Dirección",dataIndex:"videoPath",width:120},{title:"封面Dirección",dataIndex:"coverPath",width:120},{title:"Descripción",dataIndex:"description",width:120},{width:90,title:"Acciones",dataIndex:"action"}]}export{t as getBasicColumns};

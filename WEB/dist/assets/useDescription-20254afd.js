@@ -1,0 +1,1 @@
+import{am as c,k as t,da as a,s as n}from"./index-5b70d59f.js";function f(s){if(!c())throw new Error("useDescription() can only be used inside setup() or functional components!");const o=n(null),r=n(!1);function u(e){t(r)&&a()||(o.value=e,s&&e.setDescProps(s),r.value=!0)}return[u,{setDescProps:e=>{t(o)?.setDescProps(e)}}]}export{f as u};

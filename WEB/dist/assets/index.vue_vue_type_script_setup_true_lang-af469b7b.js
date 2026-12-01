@@ -1,0 +1,1 @@
+import{_ as t}from"./index.vue_vue_type_script_setup_true_name_MsgTemplateList_lang-d5959026.js";import{d as n,o as a,h as o,n as s}from"./index-5b70d59f.js";const l=n({__name:"index",setup(c){const e=[{title:"邮件Título",dataIndex:"title"},{title:"Contenido",dataIndex:"content"}];return(r,_)=>(a(),o("div",null,[s(t,{pushType:"email",columns:e})]))}});export{l as _};

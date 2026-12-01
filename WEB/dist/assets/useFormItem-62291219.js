@@ -1,0 +1,1 @@
+import{E as i,ah as l,f,bB as m,ai as v,a8 as d,k as g,am as h,cs as E}from"./index-5b70d59f.js";function I(a,s="value",c="change",u){const r=h()?.emit,t=i({value:a[s]}),n=E(t),o=e=>{t.value=e};return l(()=>{t.value=a[s]}),[f({get(){return t.value},set(e){m(e,n.value)||(t.value=e,v(()=>{r?.(c,e,...d(g(u))||[])}))}}),o,n]}export{I as u};
